@@ -16,8 +16,18 @@ key MENU; snap 5-options
 key DPAD_DOWN DPAD_CENTER; snap 6-favori
 key BACK DPAD_UP; snap 7-barre
 key DPAD_CENTER; sleep 3; snap 8-defaut
-adb shell cmd package set-home-activity fr.lanterne.tv/.HomeActivity
-key HOME; sleep 2; snap 9-home
+key DPAD_DOWN DPAD_CENTER; snap 9-choix
+adb shell input tap 1080 507
+sleep 3; snap 10-apres
+{ adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
+  adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME | grep -E "priority|packageName"
+} > captures/accueil.txt 2>&1
+adb shell settings put secure enabled_accessibility_services fr.lanterne.tv/fr.lanterne.tv.HomeKeyService
+adb shell settings put secure accessibility_enabled 1
+sleep 3
+adb shell am start -a android.settings.SETTINGS; sleep 3
+key HOME; sleep 2; snap 11-home
+adb shell dumpsys activity activities | grep -i -m1 resumed | tee -a captures/accueil.txt
 adb shell dumpsys meminfo fr.lanterne.tv | grep -E "TOTAL" | head -2 | tee captures/memoire.txt
 adb logcat -d -b crash > captures/crash.txt
 adb shell pidof fr.lanterne.tv || exit 1

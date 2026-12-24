@@ -89,7 +89,7 @@ final class Apps {
                 default:
             }
         }
-        return (a.flags & ApplicationInfo.FLAG_IS_GAME) != 0 ? "Jeu" : "Application";
+        return (a.flags & ApplicationInfo.FLAG_IS_GAME) != 0 ? "Jeu" : "Maintenir OK pour les options";
     }
 
     static Bitmap draw(Drawable d, int w, int h) {

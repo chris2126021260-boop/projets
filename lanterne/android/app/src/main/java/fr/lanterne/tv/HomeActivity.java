@@ -65,6 +65,7 @@ public final class HomeActivity extends Activity {
     private Beam beam;
     private Scroller scroll;
     private LinearLayout page, shelves, top;
+    private View hero;
     private TextView clock, net, title, detail;
     private ImageView art;
     private View panel;
@@ -118,7 +119,7 @@ public final class HomeActivity extends Activity {
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         status();
         // le statut "accueil par défaut" a pu changer dans les réglages
-        if (loaded && isDefaultHome() == hasSetupPill()) render(hot == null ? null : hot.entry.key, -1);
+        if (loaded && ownsHome() == hasSetupPill()) render(hot == null ? null : hot.entry.key, -1);
     }
 
     @Override protected void onNewIntent(Intent i) {
@@ -184,6 +185,7 @@ public final class HomeActivity extends Activity {
 
         // zone de présentation
         FrameLayout hero = new FrameLayout(this);
+        this.hero = hero;
         art = new ImageView(this);
         FrameLayout.LayoutParams al = new FrameLayout.LayoutParams(px(168), px(168), Gravity.END | Gravity.CENTER_VERTICAL);
         al.rightMargin = px(110);
@@ -201,7 +203,7 @@ public final class HomeActivity extends Activity {
         wl.leftMargin = px(48);
         wl.bottomMargin = px(30);
         hero.addView(words, wl);
-        page.addView(hero, new LinearLayout.LayoutParams(-1, px(246)));
+        page.addView(hero, new LinearLayout.LayoutParams(-1, px(240)));
 
         shelves = new LinearLayout(this);
         shelves.setOrientation(LinearLayout.VERTICAL);
@@ -250,8 +252,12 @@ public final class HomeActivity extends Activity {
 
         List<Tile> bar = new ArrayList<>();
         rows.add(bar);
-        if (!isDefaultHome()) bar.add(pill(top, shortcut("accueil-defaut", "Choisir comme accueil",
-                "Ouvrir Lanterne à chaque appui sur le bouton Accueil", R.drawable.ic_home, null), 0));
+        if (!ownsHome()) {
+            boolean second = prefs.getBoolean("defautRefuse", false);
+            bar.add(pill(top, shortcut("accueil-defaut", second ? "Activer le bouton Accueil" : "Choisir comme accueil",
+                    second ? "Dans Accessibilité, activer « Lanterne : bouton Accueil »"
+                            : "Ouvrir Lanterne à chaque appui sur le bouton Accueil", R.drawable.ic_home, null), 0));
+        }
         bar.add(pill(top, shortcut("reglages", "Réglages", "Tous les réglages du projecteur",
                 R.drawable.ic_settings, new Intent(Settings.ACTION_SETTINGS)), 0));
 
@@ -381,11 +387,12 @@ public final class HomeActivity extends Activity {
         if (!t.requestFocus()) select(t);
         // vertical : le haut de page pour les premières rangées, sinon la rangée au milieu
         int y = 0;
-        if (t.row > 1) {
+        if (t.row > 0) {
             Rect r = new Rect(0, 0, t.getWidth(), t.getHeight());
             page.offsetDescendantRectToMyCoords(t, r);
-            y = Math.max(0, r.centerY() - scroll.getHeight() / 2);
+            if (r.bottom + px(16) > scroll.getHeight()) y = Math.max(0, r.centerY() - scroll.getHeight() / 2);
         }
+        hero.animate().alpha(y > 0 ? 0f : 1f).setDuration(180).start();
         scroll.smoothScrollTo(0, y);
         ViewGroup line = (ViewGroup) t.getParent();
         if (line.getParent() instanceof HorizontalScrollView)
@@ -438,7 +445,7 @@ public final class HomeActivity extends Activity {
     // ---------- actions ----------
 
     private void open(Tile t) {
-        if (t.entry.intent == null) askDefaultHome(); else start(t.entry.intent);
+        if (t.entry.intent == null) claimHome(); else start(t.entry.intent);
     }
 
     private boolean start(Intent i) {
@@ -455,6 +462,14 @@ public final class HomeActivity extends Activity {
         ResolveInfo r = getPackageManager().resolveActivity(
                 new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
         return r != null && r.activityInfo != null && getPackageName().equals(r.activityInfo.packageName);
+    }
+
+    /** Le bouton Accueil mène-t-il ici, d'une façon ou d'une autre ? */
+    private boolean ownsHome() { return isDefaultHome() || HomeKeyService.on; }
+
+    private void claimHome() {
+        if (prefs.getBoolean("defautRefuse", false)) start(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        else askDefaultHome();
     }
 
     private boolean hasSetupPill() { return !rows.isEmpty() && rows.get(0).size() > 1; }
@@ -481,6 +496,11 @@ public final class HomeActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == ROLE && res == RESULT_OK && !isDefaultHome()) {
+            // accepté, mais l'accueil du fabricant garde la priorité : proposer le secours
+            prefs.edit().putBoolean("defautRefuse", true).apply();
+            render("accueil-defaut", 0);
+        }
         // refus immédiat = le système n'a rien affiché : on passe par les réglages
         if (req == ROLE && res != RESULT_OK && SystemClock.elapsedRealtime() - roleAsked < 900) openHomeSettings();
     }
