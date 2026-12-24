@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fronde</title>
+<meta name="claude:search" content="Fronde est un jeu d'arcade à un seul doigt. On touche l'écran pour catapulter une comète d'étoile en étoile, en fuyant un vide qui monte. Néon sur fond de nuit, avec combos, éclats à collectionner et défi du jour.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0d24;color:#fff;font:16px system-ui,sans-serif}
+body{touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:#fff;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Zone de jeu"></canvas>
+
+<style>
+#hud{position:fixed;top:env(safe-area-inset-top);left:0;right:0;pointer-events:none;text-align:center;padding-top:14px}
+#score{font-size:56px;font-weight:800;line-height:1}
+#shards{font-size:15px;color:#ffe27a}
+#mute,#pause{position:fixed;top:calc(env(safe-area-inset-top) + 12px);width:44px;height:44px;border-radius:50%;background:#ffffff1c;pointer-events:auto;z-index:3}
+#mute{left:12px}#pause{right:12px}
+</style>
+<div id="hud"><div id="score"></div><div id="shards"></div></div>
+<button id="mute" aria-label="Son">♪</button>
+<button id="pause" aria-label="Pause" hidden>II</button>
+
+<style>
+.screen{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;gap:10px;padding:18px 24px;text-align:center}
+.screen h1{margin:0;font-size:56px;letter-spacing:6px;text-shadow:0 0 24px #5ee7ff}
+.screen h2{margin:0;font-size:30px}
+.screen p{margin:0;color:#b9bfe8;max-width:300px}
+.big{font-size:84px;font-weight:800;line-height:1}
+.btn{width:240px;flex:none;padding:13px;border-radius:40px;font-weight:700;font-size:18px;background:#ffffff1f}
+.btn.main{background:#5ee7ff;color:#0b0d24}
+#skins{display:flex;gap:10px}
+#skins button{width:46px;height:46px;border-radius:50%;font-size:11px;font-weight:700;color:#0b0d24;border:3px solid transparent}
+#skins button.on{border-color:#fff}
+#skins button.lock{opacity:.4}
+#over{background:#0b0d24b8}
+.missions{width:min(300px,100%);font-size:13px;text-align:left;display:flex;flex-direction:column;gap:5px}
+.missions div{background:#ffffff14;border-radius:10px;padding:6px 10px;display:flex;justify-content:space-between;gap:8px}
+.missions b{color:#ffe27a;white-space:nowrap}
+.missions div.done{background:#2f7d4f}
+#menu{background:#0b0d24d9}
+</style>
+<div id="menu" class="screen">
+  <h1>FRONDE</h1>
+  <p>Touche pour lâcher. Vise le cœur de l'étoile pour enchaîner les combos. Fuis le vide.</p>
+  <button class="btn main" id="play">Jouer</button>
+  <button class="btn" id="daily">Défi du jour</button>
+  <p id="records"></p>
+  <div class="missions" id="missions"></div>
+  <div id="skins"></div>
+  <p id="unlock"></p>
+</div>
+<div id="over" class="screen" hidden>
+  <h2 id="verdict"></h2>
+  <div class="big" id="final"></div>
+  <p id="detail"></p>
+  <div class="missions" id="missions2"></div>
+  <button class="btn main" id="again">Rejouer</button>
+  <button class="btn" id="home">Menu</button>
+</div>
+<div id="paused" class="screen" hidden>
+  <h2>Pause</h2>
+  <button class="btn main" id="resume">Reprendre</button>
+  <button class="btn" id="quit">Menu</button>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const cv = $("c"), ctx = cv.getContext("2d");
+const W = 400, ORBIT = 34, FLY = 520, STEP = 1/120;
+const SKINS = [["#5ee7ff",0],["#ff7ac3",20],["#9dff7a",60],["#ffb84d",150],["#ffffff",300]];
+
+let save = {best:0, shards:0, skin:0, mute:false, day:"", dayBest:0};
+try { Object.assign(save, JSON.parse(localStorage.getItem("fronde") || "{}")); } catch(e) {}
+const persist = () => { try { localStorage.setItem("fronde", JSON.stringify(save)); } catch(e) {} };
+
+const today = () => { const d = new Date(); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); };
+
+/* ---------- missions ---------- */
+const MISSIONS = {
+  perfect:{text:n=>`${n} « Parfait » en une partie`, goals:[3,6,10,16,25]},
+  score:{text:n=>`${n} points en une partie`, goals:[30,80,150,250,400]},
+  stars:{text:n=>`Atteindre l'étoile ${n}`, goals:[15,30,50,75,100]},
+  combo:{text:n=>`Un combo ×${n}`, goals:[2,3,5,8,12]},
+  shards:{text:n=>`Ramasser ${n} éclats`, goals:[5,15,30,60,100], total:true},
+};
+save.lvl = save.lvl || {}; save.prog = save.prog || {};
+save.active = save.active || ["perfect","stars","shards"];
+function mission(k) {
+  const m = MISSIONS[k], l = save.lvl[k] || 0, last = m.goals.length-1;
+  const goal = l <= last ? m.goals[l] : Math.round(m.goals[last]*(1 + (l-last)*.3));
+  return {k, goal, reward:5 + Math.min(l,6)*5, prog:Math.min(goal, save.prog[k] || 0), text:m.text(goal)};
+}
+function progress(k, value) {
+  if (!save.active.includes(k)) return;
+  save.prog[k] = MISSIONS[k].total ? (save.prog[k] || 0) + value : Math.max(save.prog[k] || 0, value);
+  const m = mission(k);
+  if (m.prog < m.goal) return;
+  save.shards += m.reward; save.lvl[k] = (save.lvl[k] || 0) + 1; save.prog[k] = 0;
+  G.won.push(m);
+  const next = Object.keys(MISSIONS).find(o => !save.active.includes(o));
+  save.active[save.active.indexOf(k)] = next;
+  banner = {s:"Mission réussie  +◆"+m.reward, life:2};
+  beep(784,.15,"triangle",.18); setTimeout(() => beep(1175,.3,"triangle",.18), 120);
+  persist();
+}
+function renderMissions(el, won=[]) {
+  const row = (text, right, done) => {
+    const d = document.createElement("div"), a = document.createElement("span"), b = document.createElement("b");
+    a.textContent = text; b.textContent = right; d.className = done ? "done" : ""; d.append(a,b); return d;
+  };
+  el.replaceChildren(...won.map(m => row("✓ "+m.text, "+◆"+m.reward, true)),
+    ...save.active.map(mission).map(m => row(m.text, m.prog+"/"+m.goal+" · ◆"+m.reward)));
+}
+
+/* ---------- état ---------- */
+let banner = null, beat = 0, tune = 0, G = null, screen = "menu", parts = [], texts = [], trail = [], shake = 0, H = 700, scale = 1, offX = 0, dpr = 1, clock = 0;
+
+function rnd() { // mulberry32 : même graine = même parcours
+  let t = G.seed = (G.seed + 0x6D2B79F5) | 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+function newGame(mode) {
+  const seed = mode === "daily" ? [...today()].reduce((h,c) => Math.imul(h,31) + c.charCodeAt(0) | 0, 7) : (Math.random()*2**31) | 0;
+  G = {mode, seed, score:0, combo:0, got:0, started:false, time:0, perfects:0, shield:false, powers:[], won:[], anchors:[], shards:[], cur:0, camY:0, voidY:0,
+       ball:{fly:false, ang:Math.PI/2, rad:ORBIT, dir:-1, x:200, y:ORBIT, vx:0, vy:0, t:0}};
+  G.anchors.push({i:0, x:200, y:0, bx:200, R:66, amp:0, spd:0, ph:0, life:-1});
+  while (G.anchors.length < 8) addAnchor();
+  G.camY = -H*0.68; G.voidY = H*0.27;
+  parts = []; texts = []; trail = []; banner = null;
+}
+
+function addAnchor() {
+  const prev = G.anchors[G.anchors.length-1], i = prev.i + 1;
+  const amp = i > 8 && rnd() < Math.min(.55, (i-8)*.03) ? 30 + rnd()*45 : 0;
+  const min = 56 + amp, max = W - min;
+  let x = min + rnd()*(max-min);
+  if (Math.abs(x - prev.bx) < 70) x = prev.bx < 200 ? Math.min(max, prev.bx+110) : Math.max(min, prev.bx-110);
+  const y = prev.y - (170 + rnd()*70);
+  G.anchors.push({i, x, y, bx:x, R:Math.max(42, 66 - i*.55), amp, spd:.8 + rnd()*.9, ph:rnd()*7,
+                  life: i > 16 && rnd() < .22 ? 2.4 : -1});
+  if (i % 11 === 6) G.powers.push({x: 60 + rnd()*280, y: (y + prev.y)/2});
+  if (rnd() < .5) G.shards.push({x: 50 + rnd()*300, y: (y + prev.y)/2 + rnd()*40 - 20});
+}
+
+const anchorAt = i => G.anchors.find(a => a.i === i);
+
+/* ---------- son ---------- */
+let ac = null;
+function beep(freq, dur=.12, type="sine", vol=.16, slide=0) {
+  if (save.mute) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === "suspended") ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq+slide), t+dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t+dur);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t+dur);
+  } catch(e) {}
+}
+const buzz = ms => { try { if (!save.mute && navigator.vibrate) navigator.vibrate(ms); } catch(e) {} };
+const ZONES = ["La Voie lactée","La nébuleuse rose","La ceinture de glace","Le cœur noir","L'au-delà"];
+const NOTES = [392,440,523,587,659,784,880,1047,1175,1319];
+
+function burst(x, y, color, n, speed=160) {
+  for (let k=0; k<n; k++) {
+    const a = Math.random()*7, v = speed*(.3 + Math.random());
+    parts.push({x, y, vx:Math.cos(a)*v, vy:Math.sin(a)*v, life:.6, color});
+  }
+}
+
+/* ---------- jeu ---------- */
+function tap() {
+  if (screen !== "play") return;
+  const b = G.ball;
+  if (b.fly) return;
+  G.started = true;
+  b.vx = -Math.sin(b.ang)*b.dir*FLY; b.vy = Math.cos(b.ang)*b.dir*FLY;
+  b.fly = true; b.t = 0;
+  beep(220, .14, "triangle", .14, 260);
+}
+
+function capture(a) {
+  const b = G.ball, rx = b.x - a.x, ry = b.y - a.y;
+  const cross = (rx*b.vy - ry*b.vx) / Math.hypot(b.vx, b.vy); // distance entre la trajectoire et le cœur
+  const perfect = Math.abs(cross) < a.R*.28;
+  if (Math.abs(cross) > 3) b.dir = cross > 0 ? 1 : -1;
+  b.ang = Math.atan2(ry, rx); b.rad = Math.hypot(rx, ry); b.fly = false;
+  const jumped = a.i - G.cur;
+  G.cur = a.i;
+  G.combo = perfect ? G.combo + 1 : 0;
+  const pts = jumped + (perfect ? Math.min(G.combo, 5) : 0);
+  G.score += pts;
+  if (perfect) {
+    texts.push({x:a.x, y:a.y-50, s:(G.combo>1 ? "PARFAIT ×"+G.combo : "PARFAIT")+"  +"+pts, life:1});
+    beep(NOTES[Math.min(G.combo, NOTES.length-1)], .22, "sine", .2); buzz(25); shake = Math.min(10, 3+G.combo);
+    burst(a.x, a.y, SKINS[save.skin][0], 14 + G.combo*3);
+  } else {
+    beep(330, .1, "sine", .14); buzz(10); burst(b.x, b.y, "#ffffff", 8, 90);
+  }
+  if (perfect) { G.perfects++; progress("perfect", G.perfects); progress("combo", G.combo); }
+  progress("score", G.score); progress("stars", G.cur);
+  if (Math.floor(G.cur/25) > Math.floor((G.cur-jumped)/25)) {
+    banner = {s:ZONES[Math.floor(G.cur/25) % ZONES.length], life:2};
+    [523,659,784,1047].forEach((f,k) => setTimeout(() => beep(f,.25,"sine",.14), k*90));
+  }
+  while (G.anchors[G.anchors.length-1].i < G.cur + 7) addAnchor();
+  G.anchors = G.anchors.filter(o => o.i >= G.cur - 3);
+  G.shards = G.shards.filter(s => s.y < G.voidY);
+}
+
+function update(dt) {
+  const b = G.ball;
+  G.time += dt;
+  for (const a of G.anchors) if (a.amp) a.x = a.bx + Math.sin(G.time*a.spd + a.ph)*a.amp;
+
+  if (b.fly) {
+    b.t += dt; b.x += b.vx*dt; b.y += b.vy*dt;
+    if (b.x < 8 || b.x > W-8) { b.x = Math.max(8, Math.min(W-8, b.x)); b.vx *= -1; beep(180, .05, "square", .06); }
+    for (const a of G.anchors)
+      if (a.i > G.cur && a.life !== 0 && Math.hypot(b.x-a.x, b.y-a.y) < a.R) { capture(a); break; }
+    if (b.fly && b.t > 1.5) return die("Perdu dans le vide");
+  } else {
+    const a = anchorAt(G.cur);
+    const speed = Math.min(235, 140 + G.cur*2.4);
+    b.rad += (ORBIT - b.rad)*Math.min(1, dt*9);
+    b.ang += b.dir*speed/Math.max(b.rad, 20)*dt;
+    b.x = a.x + Math.cos(b.ang)*b.rad; b.y = a.y + Math.sin(b.ang)*b.rad;
+    if (a.life > 0 && G.started) {
+      a.life = Math.max(0, a.life - dt);
+      if (a.life === 0) { // l'étoile fragile éclate et te propulse
+        burst(a.x, a.y, "#ff6b6b", 20);
+        tap();
+      }
+    }
+  }
+
+  for (let k = G.shards.length-1; k >= 0; k--) {
+    const s = G.shards[k];
+    if (Math.hypot(b.x-s.x, b.y-s.y) < 22) {
+      G.shards.splice(k,1); G.got++; save.shards++; progress("shards", 1); persist();
+      burst(s.x, s.y, "#ffe27a", 10); beep(1400, .08, "triangle", .12, 500);
+    }
+  }
+
+  for (let k = G.powers.length-1; k >= 0; k--) {
+    const p = G.powers[k];
+    if (Math.hypot(b.x-p.x, b.y-p.y) < 26) {
+      G.powers.splice(k,1); G.shield = true; banner = {s:"Bouclier !", life:1.4};
+      burst(p.x, p.y, "#7dffcf", 18); beep(500,.4,"sine",.2,700);
+    }
+  }
+
+  if (G.started) {
+    const gap = G.voidY - b.y;
+    beat -= dt;
+    if (gap < 130 && beat <= 0) { beep(70,.14,"sine",.3); beat = .25 + Math.max(0,gap)/300; }
+    tune -= dt;
+    if (tune <= 0) { // petite musique qui accélère avec le combo
+      const n = [0,2,4,7,4,2,5,4][G.step = ((G.step || 0)+1) % 8];
+      beep(NOTES[n]/(Math.floor(G.cur/25)%2 ? 1.5 : 2), .28, "triangle", .045);
+      tune = .34 - Math.min(G.combo,8)*.015;
+    }
+    G.voidY -= Math.min(72, 16 + G.cur*1.2)*dt;
+    G.voidY = Math.min(G.voidY, G.camY + H*1.1);
+  }
+  let target = anchorAt(G.cur).y - H*.68;
+  if (b.fly) target = Math.min(target, b.y - H*.3);
+  if (target < G.camY) G.camY += (target - G.camY)*Math.min(1, dt*6);
+  if (b.y > G.voidY) die("Avalé par le vide");
+}
+
+function die(why) {
+  if (screen !== "play") return;
+  if (G.shield) {
+    const a = anchorAt(G.cur), b = G.ball;
+    G.shield = false; G.combo = 0; b.fly = false; b.rad = ORBIT; b.ang = Math.PI/2;
+    if (a.life >= 0) a.life = 2.4;
+    b.x = a.x; b.y = a.y + ORBIT; G.voidY = a.y + H*.42; trail = [];
+    banner = {s:"Sauvé par le bouclier !", life:1.6}; shake = 10; beep(300,.4,"square",.1,500); buzz(60);
+    burst(b.x, b.y, "#7dffcf", 30);
+    return;
+  }
+  screen = "over";
+  beep(200, .5, "sawtooth", .18, -160); buzz(120); shake = 16;
+  burst(G.ball.x, Math.min(G.ball.y, G.camY + H - 30), SKINS[save.skin][0], 40, 260);
+  const daily = G.mode === "daily";
+  if (daily && save.day !== today()) { save.day = today(); save.dayBest = 0; }
+  const prev = daily ? save.dayBest : save.best;
+  if (G.score > prev) { if (daily) save.dayBest = G.score; else save.best = G.score; }
+  persist();
+  $("verdict").textContent = G.score > prev ? "Nouveau record !" : why;
+  $("final").textContent = G.score;
+  const gap = prev - G.score + 1;
+  $("detail").textContent = G.score > prev ? "+"+G.got+" éclats" :
+    (gap <= 8 ? "Si près ! Encore "+gap+" pour battre ton record." : "Record : "+prev+" · +"+G.got+" éclats");
+  renderMissions($("missions2"), G.won);
+  overAt = performance.now();
+  show("over");
+}
+
+/* ---------- écrans ---------- */
+let overAt = 0;
+function show(name) {
+  screen = name;
+  $("menu").hidden = name !== "menu"; $("over").hidden = name !== "over";
+  $("paused").hidden = name !== "paused"; $("pause").hidden = name !== "play";
+  $("hud").hidden = name === "menu" || name === "over";
+  if (name === "menu") renderMenu();
+}
+function start(mode) { newGame(mode); show("play"); }
+function renderMenu() {
+  const d = save.day === today() ? save.dayBest : 0;
+  $("records").textContent = "Record : "+save.best+" · Défi : "+d+" · ◆ "+save.shards;
+  renderMissions($("missions"));
+  const next = SKINS.find(s => s[1] > save.shards);
+  $("unlock").textContent = next ? "Prochaine comète à ◆ "+next[1] : "Toutes les comètes débloquées";
+  $("skins").replaceChildren(...SKINS.map(([col,cost], i) => {
+    const el = document.createElement("button"), locked = save.shards < cost;
+    el.style.background = col; el.textContent = locked ? cost : "";
+    el.className = (i === save.skin ? "on " : "") + (locked ? "lock" : "");
+    el.setAttribute("aria-label", "Comète "+(i+1)+(locked ? " (verrouillée)" : ""));
+    el.onclick = () => { if (!locked) { save.skin = i; persist(); renderMenu(); } };
+    return el;
+  }));
+}
+$("play").onclick = () => start("free");
+$("daily").onclick = () => start("daily");
+$("again").onclick = () => start(G.mode);
+$("home").onclick = $("quit").onclick = () => { newGame("free"); show("menu"); };
+$("pause").onclick = () => show("paused");
+$("resume").onclick = () => show("play");
+const muteLabel = () => { $("mute").textContent = save.mute ? "✕" : "♪"; };
+$("mute").onclick = () => { save.mute = !save.mute; persist(); muteLabel(); };
+
+addEventListener("pointerdown", e => {
+  if (e.target.closest("button")) return;
+  if (screen === "play") tap();
+  else if (screen === "over" && performance.now() - overAt > 600) start(G.mode);
+});
+addEventListener("keydown", e => {
+  if ((e.code === "Space" || e.code === "Enter") && !e.target.closest("button")) {
+    e.preventDefault(); if (e.repeat) return;
+    if (screen === "play") tap(); else if (screen === "over" && performance.now() - overAt > 600) start(G.mode); else if (screen === "menu") start("free");
+  }
+  if (e.code === "Escape") { if (screen === "play") show("paused"); else if (screen === "paused") show("play"); }
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden && screen === "play") show("paused"); });
+
+/* ---------- rendu ---------- */
+const dust = Array.from({length:90}, () => ({x:Math.random(), y:Math.random(), d:.15 + Math.random()*.5}));
+function resize() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = innerWidth*dpr; cv.height = innerHeight*dpr;
+  scale = Math.min(innerWidth/W, innerHeight/640);
+  H = innerHeight/scale; offX = (innerWidth - W*scale)/2;
+}
+addEventListener("resize", resize);
+
+function circle(x, y, r, fill, alpha=1) {
+  ctx.globalAlpha = alpha; ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+}
+function draw() {
+  const col = SKINS[save.skin][0], hue = (232 + G.cur*4) % 360;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.fillStyle = `hsl(${hue} 52% 9%)`; ctx.fillRect(0,0,innerWidth,innerHeight);
+  for (const s of dust) {
+    const y = (((s.y*innerHeight - G.camY*s.d*scale) % innerHeight) + innerHeight) % innerHeight;
+    circle(s.x*innerWidth, y, s.d*2.4, "#fff", s.d);
+  }
+  const sx = shake ? (Math.random()-.5)*shake : 0, sy = shake ? (Math.random()-.5)*shake : 0;
+  ctx.setTransform(dpr*scale,0,0,dpr*scale, dpr*(offX+sx), dpr*sy);
+  ctx.translate(0, -G.camY);
+
+  ctx.strokeStyle = "#ffffff18"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(1,G.camY); ctx.lineTo(1,G.camY+H); ctx.moveTo(W-1,G.camY); ctx.lineTo(W-1,G.camY+H); ctx.stroke();
+
+  for (const a of G.anchors) {
+    if (a.life === 0) continue;
+    const done = a.i < G.cur, c = a.life >= 0 ? "#ff6b6b" : a.amp ? "#c79bff" : "#ffd86b";
+    ctx.globalAlpha = done ? .25 : 1;
+    if (a.i >= G.cur) {
+      ctx.setLineDash([6,8]); ctx.lineDashOffset = -clock*14; ctx.strokeStyle = c; ctx.lineWidth = 1.5;
+      ctx.globalAlpha = .55; ctx.beginPath(); ctx.arc(a.x, a.y, a.i === G.cur ? ORBIT : a.R, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    }
+    circle(a.x, a.y, 20, c, done ? .05 : .16);
+    circle(a.x, a.y, 9, c, done ? .3 : 1);
+    if (a.life > 0 && a.i === G.cur) {
+      ctx.strokeStyle = c; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(a.x, a.y, 16, -1.57, -1.57 + 6.283*a.life/2.4); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  for (const s of G.shards) {
+    const r = 7 + Math.sin(clock*5 + s.x)*1.2;
+    ctx.fillStyle = "#ffe27a"; ctx.beginPath();
+    ctx.moveTo(s.x, s.y-r); ctx.lineTo(s.x+r*.7, s.y); ctx.lineTo(s.x, s.y+r); ctx.lineTo(s.x-r*.7, s.y); ctx.fill();
+  }
+
+  for (const p of G.powers) {
+    circle(p.x, p.y, 15, "#7dffcf", .2 + Math.sin(clock*6)*.08);
+    ctx.strokeStyle = "#7dffcf"; ctx.lineWidth = 3; ctx.beginPath();
+    ctx.moveTo(p.x, p.y-9); ctx.lineTo(p.x+8, p.y-5); ctx.lineTo(p.x+6, p.y+4); ctx.lineTo(p.x, p.y+10);
+    ctx.lineTo(p.x-6, p.y+4); ctx.lineTo(p.x-8, p.y-5); ctx.closePath(); ctx.stroke();
+  }
+  const b = G.ball;
+  if (screen === "play" && !b.fly && G.cur < 4) { // guide de visée pour les premiers sauts
+    const tx = -Math.sin(b.ang)*b.dir, ty = Math.cos(b.ang)*b.dir;
+    for (let k=1; k<9; k++) circle(b.x + tx*k*16, b.y + ty*k*16, 2.2, col, .8 - k*.08);
+  }
+  if (screen !== "over") {
+    trail.forEach((p,k) => circle(p.x, p.y, 2 + 6*k/trail.length, col, .45*k/trail.length));
+    circle(b.x, b.y, 14, col, .25); circle(b.x, b.y, 7.5, col); circle(b.x, b.y, 3, "#fff");
+    if (G.shield) { ctx.strokeStyle = "#7dffcf"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.x, b.y, 16, 0, 7); ctx.stroke(); }
+  }
+  for (const p of parts) circle(p.x, p.y, 3, p.color, Math.max(0, p.life/.6));
+
+  ctx.textAlign = "center"; ctx.font = "800 18px system-ui,sans-serif";
+  for (const t of texts) { ctx.globalAlpha = Math.min(1, t.life*2); ctx.fillStyle = "#fff"; ctx.fillText(t.s, Math.max(80, Math.min(W-80, t.x)), t.y - (1-t.life)*30); }
+  ctx.globalAlpha = 1;
+  if (screen === "play" && !G.started) { ctx.fillStyle = "#fff"; ctx.fillText("Touche pour te lancer", 200, 82); }
+
+  const v = G.voidY;
+  const grad = ctx.createLinearGradient(0, v-20, 0, v+160);
+  grad.addColorStop(0, "#ff3d81"); grad.addColorStop(.12, "#7a1760f0"); grad.addColorStop(1, "#14021c");
+  ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(-600, v + H);
+  for (let x=-600; x<=W+600; x+=20) ctx.lineTo(x, v + Math.sin(x*.045 + clock*3)*6 + Math.sin(x*.11 - clock*2)*3);
+  ctx.lineTo(W+600, v + H); ctx.fill();
+
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const gap = G.voidY - G.ball.y;
+  if (screen === "play" && G.started && gap < 130) {
+    ctx.globalAlpha = (1 - Math.max(0,gap)/130) * (.6 + Math.sin(clock*12)*.2);
+    ctx.strokeStyle = "#ff3d81"; ctx.lineWidth = 14; ctx.strokeRect(0,0,innerWidth,innerHeight); ctx.globalAlpha = 1;
+  }
+  if (banner && screen === "play") {
+    ctx.globalAlpha = Math.min(1, banner.life*2); ctx.fillStyle = "#fff"; ctx.textAlign = "center";
+    ctx.font = "800 22px system-ui,sans-serif"; ctx.fillText(banner.s, innerWidth/2, innerHeight*.24); ctx.globalAlpha = 1;
+  }
+  $("score").textContent = G.score;
+  $("shards").textContent = "◆ " + save.shards;
+}
+
+let last = 0, acc = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last)/1000 || 0); last = now;
+  if (screen !== "paused") {
+    clock += dt; acc += dt;
+    while (acc >= STEP) {
+      if (screen === "play") update(STEP);
+      acc -= STEP;
+    }
+    if (screen === "play") { trail.push({x:G.ball.x, y:G.ball.y}); if (trail.length > 16) trail.shift(); }
+    else if (screen === "menu") { const b = G.ball; b.ang -= 3.6*dt; b.x = 200 + Math.cos(b.ang)*ORBIT; b.y = Math.sin(b.ang)*ORBIT; }
+    for (const p of parts) { p.life -= dt; p.x += p.vx*dt; p.y += p.vy*dt; }
+    parts = parts.filter(p => p.life > 0);
+    for (const t of texts) t.life -= dt;
+    texts = texts.filter(t => t.life > 0);
+    if (banner && (banner.life -= dt) <= 0) banner = null;
+    shake = shake > .3 ? shake*Math.pow(.002, dt) : 0;
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+// appelé par le bouton retour d'Android ; false = quitter l'application
+window.frondeBack = () => {
+  if (screen === "play") show("paused");
+  else if (screen === "paused" || screen === "over") { newGame("free"); show("menu"); }
+  else return false;
+  return true;
+};
+
+window.frondePause = () => { if (screen === "play") show("paused"); if (ac) ac.suspend(); };
+
+function boot(data) {
+  resize(); muteLabel();
+  if (data && data.G) { G = data.G; show("paused"); }
+  else { newGame("free"); show("menu"); }
+  requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot(() => (screen === "play" || screen === "paused") ? {G} : {});
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace "fr.jeufronde.app"
+    compileSdk 36
+    defaultConfig {
+        applicationId "fr.jeufronde.app"   // DÉFINITIF après le premier envoi sur Play
+        minSdk 26
+        targetSdk 36
+        versionCode Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER") ?: "1")
+        versionName "1.0"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// le jeu est fronde/index.html : on le copie dans l'application avant de compiler
+def copyGame = tasks.register("copyGame", Copy) {
+    from rootProject.file("../index.html")
+    into layout.projectDirectory.dir("src/main/assets")
+}
+preBuild.dependsOn copyGame

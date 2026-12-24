@@ -1,0 +1,5 @@
+build/
+.gradle/
+*.jks
+KEYSTORE_BASE64.txt
+app/src/main/assets/index.html
