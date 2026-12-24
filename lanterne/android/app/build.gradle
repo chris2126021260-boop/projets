@@ -1,0 +1,27 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace "fr.lanterne.tv"
+    compileSdk 36
+    defaultConfig {
+        applicationId "fr.lanterne.tv"
+        minSdk 21
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER") ?: "1")
+        versionName "1.0"
+    }
+    // Clé de test volontairement publique : sans clé stable, Android refuse
+    // d'installer une nouvelle version par-dessus l'ancienne.
+    signingConfigs {
+        debug {
+            storeFile file("lanterne-debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
