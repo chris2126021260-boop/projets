@@ -1,2 +1,2 @@
-        TOTAL    38522    23964     1212       28    38522    33702    20062     3132
-           TOTAL PSS:    38522            TOTAL RSS:   148868      TOTAL SWAP (KB):       28
+        TOTAL    33562    22928      880        3    33562    34740    18632     5479
+           TOTAL PSS:    33562            TOTAL RSS:   141680       TOTAL SWAP PSS:        3

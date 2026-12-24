@@ -1,0 +1,15 @@
++ adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
+priority=2 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true
+com.google.android.tvlauncher/.MainActivity
++ adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME
++ grep -E 'priority|packageName'
+    priority=2 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true
+      packageName=com.google.android.tvlauncher
+        packageName=com.google.android.tvlauncher
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true
+      packageName=fr.lanterne.tv
+        packageName=fr.lanterne.tv
+    priority=-1000 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true
+      packageName=com.android.tv.settings
+        packageName=com.android.tv.settings
+    mResumedActivity: ActivityRecord{768b65f u0 com.google.android.tvlauncher/.MainActivity t4}
