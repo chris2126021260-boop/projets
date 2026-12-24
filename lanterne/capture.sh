@@ -30,10 +30,13 @@ adb shell am start -a android.settings.SETTINGS; sleep 3
 adb root; sleep 3; adb wait-for-device
 adb shell getevent -lp > captures/clavier.txt 2>&1
 press() {
-  adb shell 'for d in /dev/input/event*; do for c in 172 102; do
-    sendevent $d 1 $c 1; sendevent $d 0 0 0; sleep 0.1; sendevent $d 1 $c 0; sendevent $d 0 0 0; done; done'
-  sleep 3
-  echo "$1 : $(adb shell dumpsys activity activities | grep -i -m1 resumed)" | tee -a captures/accueil.txt
+  adb logcat -c
+  d=$(adb shell getevent -pl | awk '/add device/{d=$4} /AT Translated/{print d}' | tr -d '\r')
+  adb shell "sendevent $d 1 172 1; sendevent $d 0 0 0; sleep 0.1; sendevent $d 1 172 0; sendevent $d 0 0 0"
+  sleep 4
+  { echo "== $1 ($d, $(adb shell cat /proc/uptime))"
+    adb shell dumpsys activity activities | grep -i resumed
+    adb logcat -d | grep -E "ActivityTaskManager: START|Lanterne" | tail -5; } | tee -a captures/accueil.txt
 }
 press "avec le service"
 adb shell settings put secure enabled_accessibility_services '""'; sleep 2

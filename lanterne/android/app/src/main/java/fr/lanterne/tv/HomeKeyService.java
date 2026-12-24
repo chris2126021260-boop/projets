@@ -21,7 +21,10 @@ public final class HomeKeyService extends AccessibilityService {
 
     @Override protected boolean onKeyEvent(KeyEvent e) {
         if (e.getKeyCode() != KeyEvent.KEYCODE_HOME) return false;
-        if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) openHome();
+        if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) {
+            android.util.Log.i("Lanterne", "bouton Accueil");
+            openHome();
+        }
         return true;
     }
 
