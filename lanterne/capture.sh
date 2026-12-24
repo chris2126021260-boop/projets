@@ -26,31 +26,6 @@ adb shell settings put secure enabled_accessibility_services fr.lanterne.tv/fr.l
 adb shell settings put secure accessibility_enabled 1
 sleep 3
 adb shell am start -a android.settings.SETTINGS; sleep 3
-# de vrais événements clavier : ceux de "input keyevent" contournent les services d'accessibilité
-# télécommande virtuelle : "AC Home" (0x0223) sur la page Consumer
-cat > /tmp/accueil.json <<'J'
-{"id":1,"command":"register","name":"Telecommande","vid":6353,"pid":11328,"descriptor":[5,12,9,1,161,1,133,1,25,0,42,255,3,21,0,38,255,3,117,16,149,1,129,0,192]}
-{"id":1,"command":"delay","duration":2500}
-{"id":1,"command":"report","report":[1,35,2]}
-{"id":1,"command":"delay","duration":120}
-{"id":1,"command":"report","report":[1,0,0]}
-{"id":1,"command":"delay","duration":1500}
-J
-adb push /tmp/accueil.json /data/local/tmp/accueil.json
-press() {
-  adb logcat -c
-  adb shell hid /data/local/tmp/accueil.json 2>&1 | tail -3 | tee -a captures/accueil.txt
-  sleep 4
-  { echo "== $1 ($(adb shell cat /proc/uptime))"
-    adb shell dumpsys activity activities | grep -i resumed
-    adb logcat -d | grep -E "ActivityTaskManager: START|Lanterne" | tail -5; } | tee -a captures/accueil.txt
-}
-press "avec le service"
-adb shell settings put secure enabled_accessibility_services '""'; sleep 2
-adb shell am start -a android.settings.SETTINGS; sleep 3
-press "sans le service"
-adb shell settings put secure enabled_accessibility_services fr.lanterne.tv/fr.lanterne.tv.HomeKeyService; sleep 2
-press "service remis"
 adb shell dumpsys accessibility | grep -iE "Bound|Enabled services" | tee -a captures/accueil.txt
 snap 11-home
 adb shell dumpsys activity activities | grep -i -m1 resumed | tee -a captures/accueil.txt

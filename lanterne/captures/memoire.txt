@@ -1,2 +1,0 @@
-        TOTAL    28000    21428      920       32    28000    33199    17325     5469
-           TOTAL PSS:    28000            TOTAL RSS:   131500      TOTAL SWAP (KB):       32
