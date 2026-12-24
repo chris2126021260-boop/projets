@@ -16,8 +16,8 @@ key MENU; snap 5-options
 key DPAD_DOWN DPAD_CENTER; snap 6-favori
 key BACK DPAD_UP; snap 7-barre
 key DPAD_CENTER; sleep 3; snap 8-defaut
-key DPAD_DOWN DPAD_CENTER; snap 9-choix
-adb shell input tap 857 507
+adb shell input tap 445 430; snap 9-choix
+adb shell input tap 864 509
 sleep 3; snap 10-apres
 { adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
   adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME | grep -E "priority|packageName"
@@ -27,11 +27,20 @@ adb shell settings put secure accessibility_enabled 1
 sleep 3
 adb shell am start -a android.settings.SETTINGS; sleep 3
 # de vrais événements clavier : ceux de "input keyevent" contournent les services d'accessibilité
-for c in 102 172; do
-  adb emu event send EV_KEY:$c:1 EV_SYN:0:0; sleep 0.1
-  adb emu event send EV_KEY:$c:0 EV_SYN:0:0; sleep 2
-  adb shell dumpsys activity activities | grep -i -m1 resumed | tee -a captures/accueil.txt
-done
+adb root; sleep 3; adb wait-for-device
+adb shell getevent -lp > captures/clavier.txt 2>&1
+press() {
+  adb shell 'for d in /dev/input/event*; do for c in 172 102; do
+    sendevent $d 1 $c 1; sendevent $d 0 0 0; sleep 0.1; sendevent $d 1 $c 0; sendevent $d 0 0 0; done; done'
+  sleep 3
+  echo "$1 : $(adb shell dumpsys activity activities | grep -i -m1 resumed)" | tee -a captures/accueil.txt
+}
+press "avec le service"
+adb shell settings put secure enabled_accessibility_services '""'; sleep 2
+adb shell am start -a android.settings.SETTINGS; sleep 3
+press "sans le service"
+adb shell settings put secure enabled_accessibility_services fr.lanterne.tv/fr.lanterne.tv.HomeKeyService; sleep 2
+press "service remis"
 adb shell dumpsys accessibility | grep -iE "Bound|Enabled services" | tee -a captures/accueil.txt
 snap 11-home
 adb shell dumpsys activity activities | grep -i -m1 resumed | tee -a captures/accueil.txt
