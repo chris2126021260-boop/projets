@@ -1,2 +1,0 @@
-        TOTAL    33562    22928      880        3    33562    34740    18632     5479
-           TOTAL PSS:    33562            TOTAL RSS:   141680       TOTAL SWAP PSS:        3

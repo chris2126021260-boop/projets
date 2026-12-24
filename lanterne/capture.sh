@@ -17,7 +17,7 @@ key DPAD_DOWN DPAD_CENTER; snap 6-favori
 key BACK DPAD_UP; snap 7-barre
 key DPAD_CENTER; sleep 3; snap 8-defaut
 key DPAD_DOWN DPAD_CENTER; snap 9-choix
-adb shell input tap 1080 507
+adb shell input tap 857 507
 sleep 3; snap 10-apres
 { adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
   adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME | grep -E "priority|packageName"
@@ -26,7 +26,14 @@ adb shell settings put secure enabled_accessibility_services fr.lanterne.tv/fr.l
 adb shell settings put secure accessibility_enabled 1
 sleep 3
 adb shell am start -a android.settings.SETTINGS; sleep 3
-key HOME; sleep 2; snap 11-home
+# de vrais événements clavier : ceux de "input keyevent" contournent les services d'accessibilité
+for c in 102 172; do
+  adb emu event send EV_KEY:$c:1 EV_SYN:0:0; sleep 0.1
+  adb emu event send EV_KEY:$c:0 EV_SYN:0:0; sleep 2
+  adb shell dumpsys activity activities | grep -i -m1 resumed | tee -a captures/accueil.txt
+done
+adb shell dumpsys accessibility | grep -iE "Bound|Enabled services" | tee -a captures/accueil.txt
+snap 11-home
 adb shell dumpsys activity activities | grep -i -m1 resumed | tee -a captures/accueil.txt
 adb shell dumpsys meminfo fr.lanterne.tv | grep -E "TOTAL" | head -2 | tee captures/memoire.txt
 adb logcat -d -b crash > captures/crash.txt

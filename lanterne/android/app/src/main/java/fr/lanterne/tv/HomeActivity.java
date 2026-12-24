@@ -203,7 +203,7 @@ public final class HomeActivity extends Activity {
         wl.leftMargin = px(48);
         wl.bottomMargin = px(30);
         hero.addView(words, wl);
-        page.addView(hero, new LinearLayout.LayoutParams(-1, px(240)));
+        page.addView(hero, new LinearLayout.LayoutParams(-1, px(230)));
 
         shelves = new LinearLayout(this);
         shelves.setOrientation(LinearLayout.VERTICAL);
@@ -228,6 +228,11 @@ public final class HomeActivity extends Activity {
     }
 
     private void load() {
+        if (panel != null) {   // ne pas refermer le menu sous les doigts de l'utilisateur
+            ui.removeCallbacks(reload);
+            ui.postDelayed(reload, 1500);
+            return;
+        }
         final int w = px(164), h = px(92), ic = px(48);
         work.execute(() -> {
             List<Entry> got = Apps.load(getApplicationContext(), w, h, ic);
