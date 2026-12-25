@@ -49,8 +49,12 @@ adb shell settings delete secure enabled_accessibility_services
 adb shell settings put secure accessibility_enabled 0
 restart; now "démarrage sans autorisation"
 adb shell appops set fr.lanterne.tv SYSTEM_ALERT_WINDOW allow
+adb shell appops write-settings   # sinon adb reboot perd l'autorisation, écrite en différé
 adb shell am start -W -a android.settings.action.MANAGE_OVERLAY_PERMISSION; sleep 3; now "page de l'autorisation"; snap 21-autorisation
 restart; now "démarrage avec autorisation"; snap 22-demarrage
+adb shell appops get fr.lanterne.tv SYSTEM_ALERT_WINDOW
+adb logcat -d | grep -E "START u0|Background activity|BootReceiver|Displayed|Start proc.*lanterne" | tee captures/demarrage.txt
+sleep 20; now "20 s plus tard"
 adb shell dumpsys activity activities | grep -i -m1 resumed | grep -q fr.lanterne.tv/.HomeActivity || exit 1
 adb shell dumpsys meminfo fr.lanterne.tv | grep -E "TOTAL" | head -2 | tee captures/memoire.txt
 adb logcat -d -b crash > captures/crash.txt
