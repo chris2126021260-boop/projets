@@ -492,17 +492,12 @@ public final class HomeActivity extends Activity {
     }
 
     private void openAccessibility() {
-        Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
-        if (works(i)) { start(i); return; }
-        // Android TV range cette page dans sa propre appli de réglages
-        try {
-            ActivityInfo[] all = getPackageManager().getPackageInfo("com.android.tv.settings", PackageManager.GET_ACTIVITIES).activities;
-            if (all != null) for (ActivityInfo a : all)
-                if (a.exported && a.permission == null && a.name.endsWith("AccessibilityActivity")) {
-                    start(new Intent().setComponent(new ComponentName(a.packageName, a.name)));
-                    return;
-                }
-        } catch (PackageManager.NameNotFoundException | RuntimeException ignored) { }
+        // le second nom est celui d'Android TV
+        for (String a : new String[]{Settings.ACTION_ACCESSIBILITY_SETTINGS, "android.settings.ACCESSIBILITY_TV_OEM_LINK"}) {
+            Intent i = new Intent(a);
+            if (!works(i)) continue;
+            try { startActivity(i); return; } catch (RuntimeException ignored) { }
+        }
         Toast.makeText(this, "Cherchez « Accessibilité » dans Système ou Préférences de l'appareil", Toast.LENGTH_LONG).show();
         start(new Intent(Settings.ACTION_SETTINGS));
     }
