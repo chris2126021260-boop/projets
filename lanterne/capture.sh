@@ -17,19 +17,22 @@ key DPAD_DOWN DPAD_CENTER; snap 6-favori
 key BACK DPAD_UP; snap 7-barre
 key DPAD_CENTER; snap 8-panneau
 key DPAD_CENTER; sleep 2; snap 9-choix-android
-key BACK; sleep 1; key DPAD_CENTER DPAD_DOWN DPAD_CENTER; sleep 2; snap 10-accessibilite
+key BACK; sleep 2; key DPAD_CENTER; sleep 1; key DPAD_DOWN; snap 10-forcer
+key DPAD_CENTER; sleep 5; snap 11-accessibilite
+adb logcat -d | grep -E "ActivityTaskManager: (START|Displayed)" | tail -6 | tee -a captures/accueil.txt
+adb shell cmd package query-activities --brief -a android.settings.ACCESSIBILITY_SETTINGS | tee -a captures/accueil.txt
 adb shell settings put secure enabled_accessibility_services fr.lanterne.tv/fr.lanterne.tv.HomeKeyService
 adb shell settings put secure accessibility_enabled 1
 sleep 3
 now() { echo "$1 : $(adb shell dumpsys activity activities | grep -i -m1 resumed)" | tee -a captures/accueil.txt; }
 adb shell am start -a android.settings.SETTINGS; sleep 3; now "réglages ouverts"
 adb shell input keyevent HOME; for i in 1 2 3 4 5 6 7 8; do sleep 1; now "bouton Accueil, ${i} s"; done
-snap 11-force
-key DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT; snap 12-origine; key DPAD_CENTER; sleep 6; now "accueil d'origine demandé"
+snap 12-force
+key DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT; snap 13-origine; key DPAD_CENTER; sleep 6; now "accueil d'origine demandé"
 adb reboot; sleep 5; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 1; done
 for i in 5 10 20 30; do sleep 10; now "après redémarrage, essai $i"; done
-snap 13-redemarrage
+snap 14-redemarrage
 now "fin"
 adb shell dumpsys meminfo fr.lanterne.tv | grep -E "TOTAL" | head -2 | tee captures/memoire.txt
 adb logcat -d -b crash > captures/crash.txt

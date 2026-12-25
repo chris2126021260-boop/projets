@@ -1,2 +1,0 @@
-        TOTAL    34706    22020     2108        0    34706    33467    18695     3831
-           TOTAL PSS:    34706            TOTAL RSS:   141524      TOTAL SWAP (KB):        0
