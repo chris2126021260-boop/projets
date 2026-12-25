@@ -254,6 +254,8 @@ public final class HomeActivity extends Activity {
     /** Reconstruit la barre et la grille, puis redonne la sélection à "key". */
     private void render(String key) {
         shownFavs = Favs.raw(this);
+        // sans ça, Android choisirait lui-même une carte pendant la reconstruction
+        root.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         page.removeAllViews();
         top.removeAllViews();
         dots.removeAllViews();
@@ -305,7 +307,10 @@ public final class HomeActivity extends Activity {
         Tile back = null;
         if (key != null) for (List<Tile> x : rows) for (Tile t : x) if (t.entry.key.equals(key)) back = t;
         final Tile target = back;
-        page.post(() -> { if (target != null && target.isAttachedToWindow()) focus(target); else goHome(); });
+        page.post(() -> {
+            root.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+            if (target != null && target.isAttachedToWindow()) focus(target); else goHome();
+        });
     }
 
     private void dot(int n) {

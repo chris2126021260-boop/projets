@@ -13,7 +13,8 @@ key DPAD_RIGHT; snap 2-droite
 key DPAD_RIGHT; sleep 1; adb shell input keyevent DPAD_LEFT; adb exec-out screencap -p > captures/3-bascule.png
 key DPAD_DOWN; snap 4-bas
 key DPAD_UP DPAD_UP DPAD_RIGHT; snap 5-barre
-key DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_CENTER; sleep 2; snap 6-reglages
+key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN; sleep 1; snap 12-pages
+key BACK DPAD_UP DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_CENTER; sleep 2; snap 6-reglages
 key BACK; sleep 1; key DPAD_DOWN MENU; sleep 1; snap 7-options
 key BACK; sleep 1
 adb logcat -d -s Lanterne | tee -a captures/accueil.txt

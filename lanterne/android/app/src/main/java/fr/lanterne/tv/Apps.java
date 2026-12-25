@@ -58,6 +58,13 @@ final class Apps {
         }
         final Collator order = Collator.getInstance();
         Collections.sort(out, (a, b) -> order.compare(a.label, b.label));
+        List<Entry> one = new ArrayList<>(out);   // ESSAI SEULEMENT
+        for (int k = 1; k < 4; k++) for (Entry e : one) {
+            Entry x = new Entry();
+            x.key = e.key + k; x.label = e.label + " " + k; x.detail = e.detail; x.component = e.component;
+            x.intent = e.intent; x.icon = e.icon; x.color = e.color; x.system = e.system;
+            out.add(x);
+        }
         return out;
     }
 
