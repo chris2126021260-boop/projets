@@ -1,0 +1,2 @@
+        TOTAL    41712    28740     1216        0    41712    38488    23347     4443
+           TOTAL PSS:    41712            TOTAL RSS:   154668      TOTAL SWAP (KB):        0
