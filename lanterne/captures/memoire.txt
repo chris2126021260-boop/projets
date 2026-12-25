@@ -1,0 +1,2 @@
+        TOTAL    35380    23420     2140        0    35380    34121    19415     4073
+           TOTAL PSS:    35380            TOTAL RSS:   142188      TOTAL SWAP (KB):        0

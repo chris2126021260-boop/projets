@@ -1,0 +1,23 @@
+12-25 01:54:55.394   475  1332 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=fr.lanterne.tv/.HomeActivity} from uid 2000
+12-25 01:55:33.935   475  1330 I ActivityTaskManager: START u0 {act=android.app.role.action.REQUEST_ROLE pkg=com.google.android.permissioncontroller cmp=com.google.android.permissioncontroller/com.android.permissioncontroller.role.ui.RequestRoleActivity (has extras)} from uid 10076
+12-25 01:55:34.759   475   511 I ActivityTaskManager: Displayed com.google.android.permissioncontroller/com.android.permissioncontroller.role.ui.RequestRoleActivity: +690ms
+12-25 01:55:48.036   475  1335 I ActivityTaskManager: START u0 {act=android.settings.ACCESSIBILITY_SETTINGS cmp=com.google.android.tv.frameworkpackagestubs/.Stubs$SettingsStub} from uid 10076
+1 activities found:
+  Activity #0:
+    priority=-1 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true
+    com.google.android.tv.frameworkpackagestubs/.Stubs$SettingsStub
+réglages ouverts :     mResumedActivity: ActivityRecord{a86d390 u0 com.android.tv.settings/.MainSettings t6}
+bouton Accueil, 1 s :     mResumedActivity: ActivityRecord{828aecd u0 fr.lanterne.tv/.HomeActivity t5}
+bouton Accueil, 2 s :     mResumedActivity: ActivityRecord{828aecd u0 fr.lanterne.tv/.HomeActivity t5}
+bouton Accueil, 3 s :     mResumedActivity: ActivityRecord{828aecd u0 fr.lanterne.tv/.HomeActivity t5}
+bouton Accueil, 4 s :     mResumedActivity: ActivityRecord{828aecd u0 fr.lanterne.tv/.HomeActivity t5}
+bouton Accueil, 5 s :     mResumedActivity: ActivityRecord{828aecd u0 fr.lanterne.tv/.HomeActivity t5}
+bouton Accueil, 6 s :     mResumedActivity: ActivityRecord{828aecd u0 fr.lanterne.tv/.HomeActivity t5}
+bouton Accueil, 7 s :     mResumedActivity: ActivityRecord{828aecd u0 fr.lanterne.tv/.HomeActivity t5}
+bouton Accueil, 8 s :     mResumedActivity: ActivityRecord{828aecd u0 fr.lanterne.tv/.HomeActivity t5}
+accueil d'origine demandé :     mResumedActivity: ActivityRecord{43c1ee1 u0 com.google.android.tvlauncher/.MainActivity t4}
+après redémarrage, essai 5 :     mResumedActivity: ActivityRecord{3bc2397 u0 fr.lanterne.tv/.HomeActivity t6}
+après redémarrage, essai 10 :     mResumedActivity: ActivityRecord{3bc2397 u0 fr.lanterne.tv/.HomeActivity t6}
+après redémarrage, essai 20 :     mResumedActivity: ActivityRecord{3bc2397 u0 fr.lanterne.tv/.HomeActivity t6}
+après redémarrage, essai 30 :     mResumedActivity: ActivityRecord{3bc2397 u0 fr.lanterne.tv/.HomeActivity t6}
+fin :     mResumedActivity: ActivityRecord{3bc2397 u0 fr.lanterne.tv/.HomeActivity t6}
