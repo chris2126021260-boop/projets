@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Rect;
@@ -257,12 +258,8 @@ public final class HomeActivity extends Activity {
 
         List<Tile> bar = new ArrayList<>();
         rows.add(bar);
-        if (!ownsHome()) {
-            boolean second = prefs.getBoolean("defautRefuse", false);
-            bar.add(pill(top, shortcut("accueil-defaut", second ? "Activer le bouton Accueil" : "Choisir comme accueil",
-                    second ? "Dans Accessibilité, activer « Lanterne : bouton Accueil »"
-                            : "Ouvrir Lanterne à chaque appui sur le bouton Accueil", R.drawable.ic_home, null), 0));
-        }
+        if (!ownsHome()) bar.add(pill(top, shortcut("accueil-defaut", "Mettre Lanterne en accueil",
+                "Pour l'ouvrir dès l'allumage du projecteur", R.drawable.ic_home, null), 0));
         bar.add(pill(top, shortcut("reglages", "Réglages", "Tous les réglages du projecteur",
                 R.drawable.ic_settings, new Intent(Settings.ACTION_SETTINGS)), 0));
 
@@ -450,7 +447,9 @@ public final class HomeActivity extends Activity {
     // ---------- actions ----------
 
     private void open(Tile t) {
-        if (t.entry.intent == null) claimHome(); else start(t.entry.intent);
+        if (t.entry.intent == null) { homePanel(t); return; }
+        HomeKeyService.allowStock = t.entry.key.startsWith("origine-");
+        start(t.entry.intent);
     }
 
     private boolean start(Intent i) {
@@ -472,9 +471,27 @@ public final class HomeActivity extends Activity {
     /** Le bouton Accueil mène-t-il ici, d'une façon ou d'une autre ? */
     private boolean ownsHome() { return isDefaultHome() || HomeKeyService.on; }
 
-    private void claimHome() {
-        if (prefs.getBoolean("defautRefuse", false)) start(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-        else askDefaultHome();
+    /** Le menu "écran d'accueil" : la voie normale, puis le mode forcé. */
+    private void homePanel(Tile t) {
+        boolean normal = isDefaultHome(), forced = HomeKeyService.on;
+        LinearLayout list = panel(t, normal || forced ? "Lanterne est votre accueil" : "Mettre Lanterne en accueil");
+        note(list, "1. Essayez d'abord le choix normal, puis rallumez le projecteur.");
+        option(list, normal ? "Choix normal : actif" : "Choisir comme accueil", () -> { closePanel(); askDefaultHome(); });
+        note(list, "2. L'ancien écran revient ? Ouvrez Accessibilité et activez « " + getString(R.string.home_key) + " ».");
+        option(list, forced ? "Mode forcé : actif" : "Forcer Lanterne", () -> {
+            closePanel();
+            Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+            start(i.resolveActivity(getPackageManager()) != null ? i : new Intent(Settings.ACTION_SETTINGS));
+        });
+        showPanel(list, normal ? 4 : 2);
+    }
+
+    private void note(LinearLayout into, String s) {
+        TextView v = text(13, 0xFFB9B6B0, "sans-serif");
+        v.setText(s);
+        v.setLineSpacing(px(3), 1);
+        v.setPadding(px(16), px(12), px(16), px(8));
+        into.addView(v);
     }
 
     private boolean hasSetupPill() { return !rows.isEmpty() && rows.get(0).size() > 1; }
@@ -501,11 +518,6 @@ public final class HomeActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req == ROLE && res == RESULT_OK && !isDefaultHome()) {
-            // accepté, mais l'accueil du fabricant garde la priorité : proposer le secours
-            prefs.edit().putBoolean("defautRefuse", true).apply();
-            render("accueil-defaut", 0);
-        }
         // refus immédiat = le système n'a rien affiché : on passe par les réglages
         if (req == ROLE && res != RESULT_OK && SystemClock.elapsedRealtime() - roleAsked < 900) openHomeSettings();
     }
@@ -540,14 +552,12 @@ public final class HomeActivity extends Activity {
         offer(out, "stockage", "Stockage", "Espace libre", R.drawable.ic_storage, Settings.ACTION_INTERNAL_STORAGE_SETTINGS);
         offer(out, "applis", "Gérer les applis", "Désinstaller ou arrêter une appli", R.drawable.ic_apps, Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS);
         // l'accueil du fabricant reste toujours accessible
-        for (ResolveInfo r : getPackageManager().queryIntentActivities(
-                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)) {
-            String p = r.activityInfo.packageName;
-            if (p.equals(getPackageName()) || p.equals("com.android.settings") || p.equals("com.android.tv.settings")) continue;
+        for (ActivityInfo a : HomeKeyService.stockHomes(this)) {
             Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                    .setComponent(new ComponentName(p, r.activityInfo.name)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            out.add(shortcut("origine-" + p, "Accueil d'origine", "Revenir à l'écran du fabricant", R.drawable.ic_home, i));
+                    .setComponent(new ComponentName(a.packageName, a.name)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            out.add(shortcut("origine-" + a.packageName, "Accueil d'origine", "Revenir à l'écran du fabricant", R.drawable.ic_home, i));
         }
+        out.add(shortcut("ecran-accueil", "Écran d'accueil", "Ouvrir Lanterne dès l'allumage", R.drawable.ic_home, null));
         return out;
     }
 
@@ -576,20 +586,7 @@ public final class HomeActivity extends Activity {
         final Entry e = t.entry;
         final List<String> fav = favorites();
         final boolean isFav = fav.contains(e.key);
-        panelFrom = t;
-
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        list.setGravity(Gravity.CENTER_VERTICAL);
-        list.setPadding(px(24), 0, px(24), 0);
-        list.setBackgroundColor(0xFF191B21);
-        list.setClickable(true);
-        TextView head = text(20, 0xFFFFFFFF, "sans-serif-medium");
-        head.setText(e.label);
-        head.setMaxLines(2);
-        head.setPadding(px(16), 0, px(16), px(16));
-        list.addView(head);
-
+        LinearLayout list = panel(t, e.label);
         option(list, "Ouvrir", () -> { closePanel(); start(e.intent); });
         option(list, isFav ? "Retirer de vos applis" : "Ajouter à vos applis", () -> {
             if (isFav) fav.remove(e.key); else fav.add(e.key);
@@ -604,17 +601,37 @@ public final class HomeActivity extends Activity {
         option(list, "Infos sur l'appli", () -> { closePanel(); start(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)); });
         if (!e.system) option(list, "Désinstaller", () -> { closePanel(); start(new Intent(Intent.ACTION_DELETE, pkg)); });
 
+        showPanel(list, 1);
+    }
+
+    private LinearLayout panel(Tile from, String heading) {
+        panelFrom = from;
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setGravity(Gravity.CENTER_VERTICAL);
+        list.setPadding(px(24), 0, px(24), 0);
+        list.setBackgroundColor(0xFF191B21);
+        list.setClickable(true);
+        TextView head = text(20, 0xFFFFFFFF, "sans-serif-medium");
+        head.setText(heading);
+        head.setMaxLines(2);
+        head.setPadding(px(16), 0, px(16), px(16));
+        list.addView(head);
+        return list;
+    }
+
+    private void showPanel(LinearLayout list, int focused) {
         FrameLayout shade = new FrameLayout(this);
         shade.setBackgroundColor(0x99000000);
         shade.setOnClickListener(v -> closePanel());
         shade.setFocusable(false);
-        shade.addView(list, new FrameLayout.LayoutParams(px(310), -1, Gravity.END));
+        shade.addView(list, new FrameLayout.LayoutParams(px(330), -1, Gravity.END));
         scroll.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         root.addView(shade);
         panel = shade;
-        list.setTranslationX(px(310));
+        list.setTranslationX(px(330));
         list.animate().translationX(0).setDuration(180).start();
-        list.getChildAt(1).requestFocus();
+        list.getChildAt(focused).requestFocus();
     }
 
     private void option(LinearLayout into, String label, Runnable act) {
