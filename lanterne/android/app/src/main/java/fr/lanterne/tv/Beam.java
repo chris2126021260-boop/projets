@@ -21,21 +21,38 @@ import android.view.View;
  * Une seule petite image étirée, pour rester fluide sur un projecteur modeste.
  */
 final class Beam extends View {
+    static final String[] THEMES = {"Selon l'appli", "Arc-en-ciel", "Coucher de soleil", "Océan", "Forêt", "Bonbon"};
+    static final String[] ABOUT = {"Suit l'icône choisie", "Change sans arrêt", "Orange et rose", "Bleu et turquoise", "Vert et doré", "Rose et violet"};
+    private static final float[][] HUES = {null, null, {16, 334, 44}, {200, 232, 172}, {140, 92, 170}, {322, 276, 350}};
+    static int theme(Context c) { return Math.min(THEMES.length - 1, Math.max(0, Favs.prefs(c).getInt("theme", 0))); }
+    static int force(Context c) { return Math.min(2, Math.max(0, Favs.prefs(c).getInt("force", 1))); }
+
     static final int NIGHT = 0xFF0B0A14;
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG), shade = new Paint();
     private final Bitmap blob = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
     private final RectF at = new RectF();
     private final float[] hsv = new float[3];
     private int color = 0xFFFF9A3C;
-    private boolean moving;
+    private boolean moving, still;
+    private int theme, force;
     private ValueAnimator anim;
 
     Beam(Context c) {
         super(c);
+        reload();
         Paint p = new Paint();
         p.setShader(new RadialGradient(64, 64, 64, new int[]{0xFFFFFFFF, 0x8CFFFFFF, 0x2EFFFFFF, 0x00FFFFFF},
                 new float[]{0f, .38f, .7f, 1f}, Shader.TileMode.CLAMP));
         new Canvas(blob).drawRect(0, 0, 128, 128, p);
+    }
+
+    /** Relit les choix de la page Couleurs. */
+    void reload() {
+        theme = theme(getContext());
+        force = force(getContext());
+        still = Favs.prefs(getContext()).getBoolean("fixe", false);
+        if (getWidth() > 0) onSizeChanged(getWidth(), getHeight(), 0, 0);
+        invalidate();
     }
 
     void to(int target) {
@@ -50,9 +67,16 @@ final class Beam extends View {
     /** À l'arrêt quand une autre appli est à l'écran. */
     void move(boolean on) { moving = on; if (on) invalidate(); }
 
-    private int hue(float by) {
+    /** Couleur de la lueur n (0 : principale). */
+    private int hue(int n, double t) {
         Color.colorToHSV(color, hsv);
-        hsv[0] = (hsv[0] + by + 360) % 360;
+        if (HUES[theme] != null) hsv[0] = HUES[theme][n];
+        else {
+            if (theme == 1) hsv[0] = (float) (t * 14 % 360);
+            hsv[0] = (hsv[0] + new float[]{0, -46, 62}[n] * (theme == 1 ? 1.6f : 1) + 720) % 360;
+        }
+        hsv[1] = Math.max(hsv[1], .78f);
+        if (n == 2) hsv[2] = .8f;   // sous le texte
         return Color.HSVToColor(hsv);
     }
 
@@ -65,16 +89,18 @@ final class Beam extends View {
     }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
-        shade.setShader(new LinearGradient(0, h * .38f, 0, h, NIGHT & 0xFFFFFF, 0xD90B0A14, Shader.TileMode.CLAMP));
+        shade.setShader(new LinearGradient(0, h * .38f, 0, h, NIGHT & 0xFFFFFF, new int[]{0xE00B0A14, 0xB80B0A14, 0x800B0A14}[force], Shader.TileMode.CLAMP));
     }
 
     @Override protected void onDraw(Canvas c) {
-        double t = SystemClock.uptimeMillis() / 1000.0;
+        double t = still ? 3 : SystemClock.uptimeMillis() / 1000.0;
+        float k = new float[]{.55f, .85f, 1f}[force];
         c.drawColor(NIGHT);
-        glow(c, hue(48), 120, (float) (.22 + .10 * Math.sin(t * .23)), (float) (.52 + .05 * Math.cos(t * .31)), .46f);
-        glow(c, hue(-42), 175, (float) (.62 + .12 * Math.cos(t * .19)), (float) (.02 + .06 * Math.sin(t * .27)), .44f);
-        glow(c, color, 235, (float) (.86 + .05 * Math.sin(t * .37)), (float) (.20 + .05 * Math.cos(t * .29)), .48f);
+        glow(c, hue(2, t), (int) (190 * k), (float) (.18 + .12 * Math.sin(t * .23)), (float) (.60 + .08 * Math.cos(t * .31)), .52f);
+        glow(c, hue(1, t), (int) (225 * k), (float) (.58 + .14 * Math.cos(t * .19)), (float) (.04 + .08 * Math.sin(t * .27)), .46f);
+        if (force == 2) glow(c, hue(1, t), 190, (float) (.70 + .16 * Math.sin(t * .17)), 1.0f, .44f);
+        glow(c, hue(0, t), (int) (245 * k), (float) (.88 + .06 * Math.sin(t * .37)), (float) (.24 + .08 * Math.cos(t * .29)), .52f);
         c.drawRect(0, 0, getWidth(), getHeight(), shade);
-        if (moving) postInvalidateDelayed(33);
+        if (moving && !still) postInvalidateDelayed(33);
     }
 }
