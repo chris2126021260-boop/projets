@@ -258,7 +258,7 @@ public final class HomeActivity extends Activity {
         List<Entry> favs = new ArrayList<>();
         for (String k : Favs.get(this)) for (Entry e : apps) if (e.key.equals(k)) favs.add(e);
         if (!favs.isEmpty()) {
-            LinearLayout line = shelf("Vos applis");
+            LinearLayout line = shelf("Tes applis");
             List<Tile> r = new ArrayList<>();
             for (Entry e : favs) r.add(card(line, e, rows.size()));
             rows.add(r);

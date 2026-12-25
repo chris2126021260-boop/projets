@@ -327,7 +327,7 @@ public final class SettingsActivity extends Activity {
         head("Applis", "OK pour gérer une appli");
         grid(3);
         for (Entry e : Apps.cache)
-            card(e.key, 0, e.icon, e.label, Favs.get(this).contains(e.key) ? "Dans vos applis" : "", e.color, false, 66,
+            card(e.key, 0, e.icon, e.label, Favs.get(this).contains(e.key) ? "Dans tes applis" : "", e.color, false, 66,
                     () -> { app = e.key; show("app", null, 1); });
     }
 
@@ -345,10 +345,10 @@ public final class SettingsActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(96), px(96));
         lp.bottomMargin = px(14);
         body.addView(i, lp);
-        head(e.label, fav ? "Dans vos applis" : e.system ? "Appli du système" : "Appli installée");
+        head(e.label, fav ? "Dans tes applis" : e.system ? "Appli du système" : "Appli installée");
         grid(3);
         card("ouvrir", R.drawable.ic_play, null, "Ouvrir", "", e.color, false, 76, () -> { if (!Sys.start(this, e.intent)) Sys.no(this); });
-        card("favori", R.drawable.ic_star, null, fav ? "Retirer de vos applis" : "Ajouter à vos applis", "", hue(45), fav, 76,
+        card("favori", R.drawable.ic_star, null, fav ? "Retirer de tes applis" : "Ajouter à tes applis", "", hue(45), fav, 76,
                 () -> { Favs.toggle(this, e.key); show("app", "favori", 0); });
         if (fav) {
             card("gauche", R.drawable.ic_left, null, "Vers la gauche", place(e, 0), hue(205), false, 76, () -> { Favs.shift(this, Apps.cache, e.key, -1); show("app", "gauche", 0); });
