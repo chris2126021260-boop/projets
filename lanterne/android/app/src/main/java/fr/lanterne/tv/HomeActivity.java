@@ -218,6 +218,7 @@ public final class HomeActivity extends Activity {
         state.addView(net);
         clock = text(20, "sans-serif-medium");
         state.addView(clock);
+        for (TextView v : new TextView[]{net, clock, detail}) v.setShadowLayer(px(4), 0, px(1), 0x99000000);
         root.addView(state, at(-2, px(60), Gravity.TOP | Gravity.RIGHT, 0, 8, 36, 0));
         setContentView(root);
     }
@@ -240,6 +241,7 @@ public final class HomeActivity extends Activity {
                 if (!alive) return;
                 apps = got;
                 Apps.cache = got;
+                Runtime.getRuntime().gc();   // libère les grandes icônes de travail : le projecteur a peu de mémoire
                 boolean first = !loaded;
                 loaded = true;
                 if (!Favs.prefs(this).contains("favoris") && !got.isEmpty()) Favs.save(this, Apps.firstFavorites(got));
@@ -486,7 +488,7 @@ public final class HomeActivity extends Activity {
         // une couleur par raccourci, réparties sur le cercle chromatique
         int n = icon == R.drawable.ic_wifi ? 205 : icon == R.drawable.ic_bluetooth ? 232 : icon == R.drawable.ic_cast ? 170
                 : icon == R.drawable.ic_sound ? 330 : icon == R.drawable.ic_storage ? 135 : icon == R.drawable.ic_palette ? 295
-                : icon == R.drawable.ic_apps ? 14 : icon == R.drawable.ic_hdmi ? 60 : icon == R.drawable.ic_settings ? 262 : 38;
+                : icon == R.drawable.ic_apps ? 14 : icon == R.drawable.ic_hdmi ? 60 : icon == R.drawable.ic_settings ? 262 : icon == R.drawable.ic_star ? 350 : 186;
         e.color = Color.HSVToColor(new float[]{n, .75f, 1f});
         e.key = key; e.label = label; e.detail = detail; e.iconRes = icon; e.intent = i;
         return e;

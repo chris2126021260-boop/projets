@@ -31,7 +31,7 @@ final class Icons {
     /** Une teinte voisine, en évitant le kaki et le moutarde. */
     static float near(float h, float by) {
         float x = (h + by + 720) % 360;
-        return x > 48 && x < 100 && !(h > 48 && h < 100) ? h - by : x;
+        return x > 28 && x < 104 && !(h > 28 && h < 104) ? h - by : x;
     }
 
     /** L'icône dans sa version la plus fine. */
@@ -74,7 +74,7 @@ final class Icons {
             AdaptiveIconDrawable a = (AdaptiveIconDrawable) d;
             Drawable back = a.getBackground(), front = a.getForeground();
             int big = size * 3 / 2;   // les couches débordent d'un quart de chaque côté
-            Bitmap logo = front == null ? null : trim(Apps.draw(front, big, big));
+            Bitmap logo = front == null ? null : trim(Apps.draw(front, big, big));   // les images de travail sont rendues tout de suite
             if (logo != null && logo.getWidth() < big * .76f && logo.getHeight() < big * .76f) {
                 int m = back == null ? 0 : mean(Apps.draw(back, 24, 24));
                 if (m == 0 || pale(m)) { onPale(c, logo, size, color); return edge(out, size); }
@@ -88,6 +88,7 @@ final class Icons {
                     back.setBounds(-o, -o, size + o, size + o);
                     back.draw(new Canvas(b));
                     cover(c, b, size, 1);
+                    b.recycle();
                 }
                 place(c, logo, size, null);
                 return edge(out, size);
@@ -219,7 +220,9 @@ final class Icons {
             if (y < t) t = y;
             if (y > m) m = y;
         }
-        return r - l < 4 || m - t < 4 ? null : Bitmap.createBitmap(b, l, t, r - l + 1, m - t + 1);
+        Bitmap out = r - l < 4 || m - t < 4 ? null : Bitmap.createBitmap(b, l, t, r - l + 1, m - t + 1);
+        if (out != b) b.recycle();
+        return out;
     }
 
     private static int mean(Bitmap b) {

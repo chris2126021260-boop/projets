@@ -78,6 +78,7 @@ final class Scene extends View {
     private static int mix(int a, int b, float t) { return Math.round(a + (b - a) * t); }
 
     void show(Bitmap b) {
+        if (before != null) before.recycle();
         before = now;
         now = b;
         since = SystemClock.uptimeMillis();
@@ -105,7 +106,7 @@ final class Scene extends View {
     @Override protected void onDraw(Canvas c) {
         c.drawColor(NIGHT);
         float p = Math.min(1, (SystemClock.uptimeMillis() - since) / (float) FADE);
-        if (p >= 1) before = null;
+        if (p >= 1 && before != null) { before.recycle(); before = null; }
         draw(c, before, 255);
         draw(c, now, Math.round(255 * p));
         c.drawRect(0, 0, getWidth(), getHeight(), left);

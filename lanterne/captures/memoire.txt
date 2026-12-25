@@ -1,2 +1,0 @@
-        TOTAL    76456    47624    14268        0    76456    54410    38535     4984
-           TOTAL PSS:    76456            TOTAL RSS:   190352      TOTAL SWAP (KB):        0
