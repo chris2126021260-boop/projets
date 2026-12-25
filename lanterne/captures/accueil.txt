@@ -1,0 +1,39 @@
+--------- beginning of main
+--------- beginning of system
+12-25 04:51:18.644  2777  2807 I Lanterne: 24 applis en 159 ms
+12-25 04:51:20.204  2777  2930 I Lanterne: logo en 234 ms
+12-25 04:51:30.217  2777  2807 I Lanterne: 24 applis en 1144 ms
+12-25 04:51:30.796  2777  2930 I Lanterne: logo en 249 ms
+12-25 04:51:36.186  2777  2930 I Lanterne: logo en 38 ms
+12-25 04:51:38.733  2777  2807 I Lanterne: 20 applis en 333 ms
+12-25 04:51:39.338  2777  2930 I Lanterne: logo en 254 ms
+12-25 04:51:44.220  2777  2930 I Lanterne: logo en 158 ms
+12-25 04:51:46.922  2777  2930 I Lanterne: logo en 45 ms
+12-25 04:51:48.611  2777  2807 I Lanterne: 20 applis en 100 ms
+12-25 04:51:49.017  2777  2930 I Lanterne: logo en 49 ms
+12-25 04:51:50.336  2777  2930 I Lanterne: logo en 34 ms
+12-25 04:51:55.095  2777  2930 I Lanterne: logo en 22 ms
+12-25 04:51:56.656  2777  2930 I Lanterne: logo en 11 ms
+12-25 04:51:58.281  2777  2930 I Lanterne: logo en 57 ms
+12-25 04:52:03.618  2777  2930 I Lanterne: logo en 96 ms
+12-25 04:52:05.060  2777  2930 I Lanterne: logo en 45 ms
+12-25 04:52:06.547  2777  2930 I Lanterne: logo en 23 ms
+12-25 04:52:08.016  2777  2930 I Lanterne: logo en 44 ms
+12-25 04:52:09.239  2777  2930 I Lanterne: logo en 45 ms
+12-25 04:52:12.846  2777  2807 I Lanterne: 20 applis en 92 ms
+12-25 04:52:13.172  2777  2930 I Lanterne: logo en 28 ms
+12-25 04:52:16.053  2777  2930 I Lanterne: logo en 73 ms
+12-25 04:52:17.373  2777  2930 I Lanterne: logo en 118 ms
+12-25 04:52:18.648  2777  2930 I Lanterne: logo en 14 ms
+12-25 04:52:23.132  2777  2807 I Lanterne: 20 applis en 305 ms
+12-25 04:52:23.466  2777  2930 I Lanterne: logo en 55 ms
+12-25 04:52:33.733  2777  2930 I Lanterne: logo en 32 ms
+réglages ouverts :     mResumedActivity: ActivityRecord{8113ae9 u0 com.android.tv.settings/.MainSettings t6}
+bouton Accueil, 1 s :     mResumedActivity: ActivityRecord{7c19cbd u0 fr.lanterne.tv/.HomeActivity t5}
+bouton Accueil, 3 s :     mResumedActivity: ActivityRecord{7c19cbd u0 fr.lanterne.tv/.HomeActivity t5}
+après redémarrage, essai 5 :     mResumedActivity: ActivityRecord{ef85717 u0 fr.lanterne.tv/.HomeActivity t6}
+après redémarrage, essai 10 :     mResumedActivity: ActivityRecord{ef85717 u0 fr.lanterne.tv/.HomeActivity t6}
+après redémarrage, essai 20 :     mResumedActivity: ActivityRecord{ef85717 u0 fr.lanterne.tv/.HomeActivity t6}
+après redémarrage, essai 30 :     mResumedActivity: ActivityRecord{ef85717 u0 fr.lanterne.tv/.HomeActivity t6}
+appli ouverte :     mResumedActivity: ActivityRecord{20b7fd9 u0 com.google.android.youtube.tv/com.google.android.apps.youtube.tv.activity.MainActivity t8}
+fin :     mResumedActivity: ActivityRecord{ef85717 u0 fr.lanterne.tv/.HomeActivity t6}
