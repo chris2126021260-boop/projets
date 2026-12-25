@@ -480,10 +480,31 @@ public final class HomeActivity extends Activity {
         note(list, "2. L'ancien écran revient ? Ouvrez Accessibilité et activez « " + getString(R.string.home_key) + " ».");
         option(list, forced ? "Mode forcé : actif" : "Forcer Lanterne", () -> {
             closePanel();
-            Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
-            start(i.resolveActivity(getPackageManager()) != null ? i : new Intent(Settings.ACTION_SETTINGS));
+            openAccessibility();
         });
         showPanel(list, normal ? 4 : 2);
+    }
+
+    /** Android TV répond à certaines demandes par une page vide : elles ne comptent pas. */
+    private boolean works(Intent i) {
+        ComponentName c = i.resolveActivity(getPackageManager());
+        return c != null && !c.getPackageName().contains("frameworkpackagestubs");
+    }
+
+    private void openAccessibility() {
+        Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+        if (works(i)) { start(i); return; }
+        // Android TV range cette page dans sa propre appli de réglages
+        try {
+            ActivityInfo[] all = getPackageManager().getPackageInfo("com.android.tv.settings", PackageManager.GET_ACTIVITIES).activities;
+            if (all != null) for (ActivityInfo a : all)
+                if (a.exported && a.permission == null && a.name.endsWith("AccessibilityActivity")) {
+                    start(new Intent().setComponent(new ComponentName(a.packageName, a.name)));
+                    return;
+                }
+        } catch (PackageManager.NameNotFoundException | RuntimeException ignored) { }
+        Toast.makeText(this, "Cherchez « Accessibilité » dans Système ou Préférences de l'appareil", Toast.LENGTH_LONG).show();
+        start(new Intent(Settings.ACTION_SETTINGS));
     }
 
     private void note(LinearLayout into, String s) {
@@ -512,7 +533,7 @@ public final class HomeActivity extends Activity {
 
     private void openHomeSettings() {
         Intent i = new Intent(Settings.ACTION_HOME_SETTINGS);
-        if (i.resolveActivity(getPackageManager()) == null) i = new Intent(Settings.ACTION_SETTINGS);
+        if (!works(i)) i = new Intent(Settings.ACTION_SETTINGS);
         start(i);
     }
 
@@ -530,7 +551,7 @@ public final class HomeActivity extends Activity {
 
     private void offer(List<Entry> out, String key, String label, String detail, int icon, String action) {
         Intent i = new Intent(action);
-        if (i.resolveActivity(getPackageManager()) != null) out.add(shortcut(key, label, detail, icon, i));
+        if (works(i)) out.add(shortcut(key, label, detail, icon, i));
     }
 
     private List<Entry> shortcuts() {
