@@ -1,0 +1,30 @@
+12-25 02:00:02.236   472  1365 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=fr.lanterne.tv/.HomeActivity} from uid 2000
+12-25 02:00:02.715   472   508 I ActivityTaskManager: Displayed fr.lanterne.tv/.HomeActivity: +477ms
+12-25 02:00:38.725   472  3387 I ActivityTaskManager: START u0 {act=android.app.role.action.REQUEST_ROLE pkg=com.google.android.permissioncontroller cmp=com.google.android.permissioncontroller/com.android.permissioncontroller.role.ui.RequestRoleActivity (has extras)} from uid 10076
+12-25 02:00:39.111   472   508 I ActivityTaskManager: Displayed com.google.android.permissioncontroller/com.android.permissioncontroller.role.ui.RequestRoleActivity: +376ms
+12-25 02:00:52.467   472  3551 I ActivityTaskManager: START u0 {act=android.settings.SETTINGS cmp=com.android.tv.settings/.MainSettings} from uid 10076
+12-25 02:00:52.817   472   508 I ActivityTaskManager: Displayed com.android.tv.settings/.MainSettings: +335ms
+          Action: "android.settings.ACCESSIBILITY_CAPTION_TV_OEM_LINK"
+          Action: "android.settings.ACCESSIBILITY_SHORTCUT_SERVICES_TV_OEM_LINK"
+          Action: "android.settings.ACCESSIBILITY_TV_OEM_LINK"
+        da8bb88 com.android.tv.settings/.oemlink.AccessibilityCaptionActivity filter d2b7921
+        dfc3406 com.android.tv.settings/.oemlink.AccessibilitySettingsActivity filter ee02ac7
+        f6508f4 com.android.tv.settings/.oemlink.AccessibilityServiceActivity filter 777581d
+      android.settings.ACCESSIBILITY_CAPTION_TV_OEM_LINK:
+      android.settings.ACCESSIBILITY_SHORTCUT_SERVICES_TV_OEM_LINK:
+      android.settings.ACCESSIBILITY_TV_OEM_LINK:
+réglages ouverts :     mResumedActivity: ActivityRecord{8945 u0 com.android.tv.settings/.MainSettings t6}
+bouton Accueil, 1 s :     mResumedActivity: ActivityRecord{5e072f3 u0 fr.lanterne.tv/.HomeActivity t5}
+bouton Accueil, 2 s :     mResumedActivity: ActivityRecord{5e072f3 u0 fr.lanterne.tv/.HomeActivity t5}
+bouton Accueil, 3 s :     mResumedActivity: ActivityRecord{5e072f3 u0 fr.lanterne.tv/.HomeActivity t5}
+bouton Accueil, 4 s :     mResumedActivity: ActivityRecord{5e072f3 u0 fr.lanterne.tv/.HomeActivity t5}
+bouton Accueil, 5 s :     mResumedActivity: ActivityRecord{5e072f3 u0 fr.lanterne.tv/.HomeActivity t5}
+bouton Accueil, 6 s :     mResumedActivity: ActivityRecord{5e072f3 u0 fr.lanterne.tv/.HomeActivity t5}
+bouton Accueil, 7 s :     mResumedActivity: ActivityRecord{5e072f3 u0 fr.lanterne.tv/.HomeActivity t5}
+bouton Accueil, 8 s :     mResumedActivity: ActivityRecord{5e072f3 u0 fr.lanterne.tv/.HomeActivity t5}
+accueil d'origine demandé :     mResumedActivity: ActivityRecord{b168510 u0 com.google.android.tvlauncher/.MainActivity t4}
+après redémarrage, essai 5 :     mResumedActivity: ActivityRecord{5dbdfbd u0 fr.lanterne.tv/.HomeActivity t7}
+après redémarrage, essai 10 :     mResumedActivity: ActivityRecord{5dbdfbd u0 fr.lanterne.tv/.HomeActivity t7}
+après redémarrage, essai 20 :     mResumedActivity: ActivityRecord{5dbdfbd u0 fr.lanterne.tv/.HomeActivity t7}
+après redémarrage, essai 30 :     mResumedActivity: ActivityRecord{5dbdfbd u0 fr.lanterne.tv/.HomeActivity t7}
+fin :     mResumedActivity: ActivityRecord{5dbdfbd u0 fr.lanterne.tv/.HomeActivity t7}
