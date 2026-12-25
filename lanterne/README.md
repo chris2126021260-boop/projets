@@ -5,7 +5,8 @@
 ![Accueil](images/accueil.png)
 
 - Vos applis, des raccourcis (Wi-Fi, Bluetooth, partage d'écran, son...) et toutes les applis installées
-- Icônes rondes, façon téléphone Pixel
+- Icônes rondes sur fond sombre, avec le logo détouré qui dépasse du rond
+- Le logo de l'appli choisie en grand, dans un décor à ses couleurs
 - Un fond animé qui prend les couleurs de l'appli sélectionnée
 - Maintenir OK sur une appli : la ranger, la déplacer, la désinstaller
 - Des réglages en plein écran : Wi-Fi, son, couleurs, applis, stockage, appareil
