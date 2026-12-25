@@ -97,7 +97,7 @@ final class Tile extends View {
             c.drawCircle(x, y, r + 5 * u, ring);
         }
         // le logo dépasse du rond, et en sort encore plus une fois sélectionné
-        float k = r * Icons.ROOM * (.86f + .16f * pop), cy = y - r * (.07f + .13f * pop);
+        float k = r * Icons.ROOM * (.95f + .15f * pop), cy = y - r * (.10f + .13f * pop);
         box.set(x - k, cy - k, x + k, cy + k);
         c.drawBitmap(entry.logo, null, box, pic);
         text.setColor(hot ? 0xFFFFFFFF : 0xFFC9C7D1);

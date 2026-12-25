@@ -98,9 +98,9 @@ final class Card extends View {
             c.clipPath(clip);
             int g = Math.round(h * (tall ? .98f : 1.25f)), gx = Math.round(w - g * .72f), gy = Math.round(h - g * .78f);
             glyph.setBounds(gx, gy, gx + g, gy + g);
-            glyph.setAlpha(hot ? 82 : 46);
+            glyph.setTint(hot ? 0x59FFFFFF : 0x30FFFFFF);
             glyph.draw(c);
-            glyph.setAlpha(255);
+            glyph.setTint(0xFFFFFFFF);
             c.restore();
         }
         float s = (tall ? 40 : 36) * u, x = 16 * u, y = tall ? 16 * u : (h - s) / 2;

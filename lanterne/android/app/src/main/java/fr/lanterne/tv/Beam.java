@@ -74,7 +74,7 @@ final class Beam extends View {
         if (HUES[theme] != null) hsv[0] = HUES[theme][n];
         else {
             if (theme == 1) hsv[0] = (float) (t * 14 % 360);
-            hsv[0] = (Icons.near(hsv[0], new float[]{0, -34, 40}[n] * (theme == 1 ? 1.6f : 1)) + 720) % 360;
+            hsv[0] = (Icons.near(hsv[0], new float[]{0, -34, hsv[0] > 60 && hsv[0] < 285 ? 50 : -62}[n] * (theme == 1 ? 1.6f : 1)) + 720) % 360;
         }
         hsv[1] = Math.max(hsv[1], .78f);
         if (n == 2) hsv[2] = .8f;   // sous le texte
@@ -90,7 +90,7 @@ final class Beam extends View {
     }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
-        left.setShader(new LinearGradient(w * .08f, 0, w * .62f, 0, force == 2 ? 0xB308080C : 0xF208080C, NIGHT & 0xFFFFFF, Shader.TileMode.CLAMP));
+        left.setShader(new LinearGradient(w * .08f, 0, w * .62f, 0, force == 2 ? 0x9908080C : 0xE008080C, NIGHT & 0xFFFFFF, Shader.TileMode.CLAMP));
         shade.setShader(new LinearGradient(0, h * .30f, 0, h * .82f, NIGHT & 0xFFFFFF, NIGHT, Shader.TileMode.CLAMP));
     }
 
@@ -98,7 +98,7 @@ final class Beam extends View {
         double t = still ? 3 : SystemClock.uptimeMillis() / 1000.0;
         float k = new float[]{.55f, .85f, 1f}[force];
         c.drawColor(NIGHT);
-        glow(c, hue(2, t), (int) (150 * k), (float) (.46 + .06 * Math.sin(t * .23)), (float) (.02 + .06 * Math.cos(t * .31)), .34f);
+        glow(c, hue(2, t), (int) (215 * k), (float) (.48 + .06 * Math.sin(t * .23)), (float) (.02 + .06 * Math.cos(t * .31)), .34f);
         glow(c, hue(1, t), (int) (235 * k), (float) (.98 + .04 * Math.cos(t * .19)), (float) (.62 + .06 * Math.sin(t * .27)), .44f);
         glow(c, hue(0, t), (int) (255 * k), (float) (.80 + .04 * Math.sin(t * .37)), (float) (.16 + .05 * Math.cos(t * .29)), .50f);
         if (force == 2) glow(c, hue(0, t), 150, (float) (.30 + .08 * Math.sin(t * .17)), 1.02f, .42f);

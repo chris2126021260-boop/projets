@@ -202,7 +202,7 @@ public final class HomeActivity extends Activity {
         wl.leftMargin = px(48);
         wl.bottomMargin = px(24);
         hero.addView(words, wl);
-        page.addView(hero, new LinearLayout.LayoutParams(-1, px(194)));
+        page.addView(hero, new LinearLayout.LayoutParams(-1, px(183)));
 
         shelves = new LinearLayout(this);
         shelves.setOrientation(LinearLayout.VERTICAL);

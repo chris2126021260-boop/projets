@@ -57,8 +57,8 @@ final class Icons {
             e.discA = hsv(h, .10f, 1f);
             e.discB = hsv(near(h, 20), .30f, .95f);
         } else {   // logo coloré : rond sombre de la même famille
-            e.discA = hsv(h, .82f, .46f);
-            e.discB = hsv(near(h, -30), .88f, .22f);
+            e.discA = hsv(h, .86f, .66f);
+            e.discB = hsv(near(h, -34), .90f, .30f);
         }
         e.logo = lift(logo, (boolean) cut[2], size);
         e.icon = compose(e, size);
@@ -74,7 +74,15 @@ final class Icons {
             g.draw(new Canvas(b));
             return lift(b, false, Math.round(size * .8f));
         }
-        Object[] cut = cut(c.getPackageManager().getActivityIcon(e.component), size);
+        Drawable d = null;
+        try {   // la version la plus fine de l'icône
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            android.content.pm.ActivityInfo ai = pm.getActivityInfo(e.component, 0);
+            int id = ai.getIconResource();
+            if (id != 0) d = pm.getResourcesForApplication(ai.applicationInfo).getDrawableForDensity(id, 640, null);
+        } catch (RuntimeException ignored) { }
+        if (d == null) d = c.getPackageManager().getActivityIcon(e.component);
+        Object[] cut = cut(d, size);
         return lift((Bitmap) cut[0], (boolean) cut[2], size);
     }
 
