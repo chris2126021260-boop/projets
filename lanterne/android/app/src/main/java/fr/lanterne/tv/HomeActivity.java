@@ -57,6 +57,8 @@ import java.util.concurrent.Executors;
 public final class HomeActivity extends Activity {
     private static final int COLUMNS = 7, ROLE = 7;
 
+    static volatile boolean visible;
+
     private float u;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService work = Executors.newSingleThreadExecutor();
@@ -115,6 +117,7 @@ public final class HomeActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        visible = true;
         beam.move(true);
         if (burst != null) { root.removeView(burst); burst = null; }
         root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
@@ -132,6 +135,7 @@ public final class HomeActivity extends Activity {
         goHome();
     }
 
+    @Override protected void onPause() { visible = false; super.onPause(); }
     @Override protected void onStop() { beam.move(false); super.onStop(); }
     @Override protected void onStart() { super.onStart(); beam.move(true); }
 
@@ -529,19 +533,18 @@ public final class HomeActivity extends Activity {
     }
 
     /** Le bouton Accueil mène-t-il ici, d'une façon ou d'une autre ? */
-    private boolean ownsHome() { return isDefaultHome() || HomeKeyService.on; }
+    private boolean ownsHome() { return isDefaultHome() || HomeKeyService.on || (Build.VERSION.SDK_INT >= 23 && BootReceiver.allowed(this)); }
 
     /** Le menu "écran d'accueil" : la voie normale, puis le mode forcé. */
     private void homePanel(Tile t) {
-        boolean normal = isDefaultHome(), forced = HomeKeyService.on;
-        LinearLayout list = panel(t, normal || forced ? "Lanterne est votre accueil" : "Mettre Lanterne en accueil");
-        note(list, "1. Essayez d'abord le choix normal, puis rallumez le projecteur.");
-        option(list, normal ? "Choix normal : actif" : "Choisir comme accueil", () -> { closePanel(); askDefaultHome(); });
-        note(list, "2. L'ancien écran revient ? Ouvrez Accessibilité et activez « " + getString(R.string.home_key) + " ».");
-        option(list, forced ? "Mode forcé : actif" : "Forcer Lanterne", () -> {
-            closePanel();
-            openAccessibility();
-        });
+        boolean normal = isDefaultHome(), boot = BootReceiver.allowed(this), forced = HomeKeyService.on;
+        LinearLayout list = panel(t, normal || boot || forced ? "Lanterne est votre accueil" : "Mettre Lanterne en accueil");
+        note(list, "1. Pour le bouton Accueil de la télécommande.");
+        option(list, normal ? "Accueil par défaut : actif" : "Choisir comme accueil", () -> { closePanel(); askDefaultHome(); });
+        note(list, "2. Pour l'allumage. Autorisez Lanterne à s'afficher par-dessus les autres applis.");
+        option(list, boot ? "Ouverture à l'allumage : active" : "Ouvrir à l'allumage", () -> { closePanel(); openOverlay(); });
+        note(list, "3. En dernier recours, dans Accessibilité. Android affiche un avertissement sur le texte saisi : Lanterne ne le lit pas.");
+        option(list, forced ? "Mode forcé : actif" : "Forcer Lanterne", () -> { closePanel(); openAccessibility(); });
         showPanel(list, normal ? 4 : 2);
     }
 
@@ -549,6 +552,15 @@ public final class HomeActivity extends Activity {
     private boolean works(Intent i) {
         ComponentName c = i.resolveActivity(getPackageManager());
         return c != null && !c.getPackageName().contains("frameworkpackagestubs");
+    }
+
+    private void openOverlay() {
+        if (Build.VERSION.SDK_INT < 23) return;
+        Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", getPackageName(), null));
+        if (!works(i)) i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
+        if (works(i)) { start(i); return; }
+        Toast.makeText(this, "Cherchez « Accès spécial », puis « Afficher par-dessus les autres applis »", Toast.LENGTH_LONG).show();
+        start(new Intent(Settings.ACTION_SETTINGS));
     }
 
     private void openAccessibility() {

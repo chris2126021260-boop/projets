@@ -18,7 +18,7 @@ key BACK DPAD_UP; snap 7-barre
 key DPAD_CENTER; snap 8-panneau
 key DPAD_CENTER; sleep 2; snap 9-choix-android
 key BACK; sleep 2; key DPAD_CENTER; sleep 1; key DPAD_DOWN; snap 10-forcer
-key DPAD_CENTER; sleep 5; snap 11-accessibilite
+key DPAD_CENTER; sleep 5; snap 11-superposition
 adb logcat -d | grep -E "ActivityTaskManager: (START|Displayed)" | tail -6 | tee -a captures/accueil.txt
 adb shell dumpsys package com.android.tv.settings | grep -i accessib | sort -u | tee -a captures/accueil.txt
 adb shell settings put secure enabled_accessibility_services fr.lanterne.tv/fr.lanterne.tv.HomeKeyService
@@ -35,6 +35,14 @@ for i in 5 10 20 30; do sleep 10; now "après redémarrage, essai $i"; done
 snap 14-redemarrage
 key DPAD_CENTER; sleep 5; now "appli ouverte"; snap 15-appli
 key HOME; sleep 2; snap 16-retour
+# ouverture à l'allumage, sans le service d'accessibilité
+adb shell settings delete secure enabled_accessibility_services
+adb shell appops set fr.lanterne.tv SYSTEM_ALERT_WINDOW allow
+sleep 2; adb reboot; sleep 5; adb wait-for-device
+until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 1; done
+for i in 1 2 3 4; do sleep 10; now "allumage simple, ${i}0 s"; done
+adb shell dumpsys accessibility | grep -i "Enabled services" | tee -a captures/accueil.txt
+snap 17-allumage
 now "fin"
 adb shell dumpsys meminfo fr.lanterne.tv | grep -E "TOTAL" | head -2 | tee captures/memoire.txt
 adb logcat -d -b crash > captures/crash.txt
