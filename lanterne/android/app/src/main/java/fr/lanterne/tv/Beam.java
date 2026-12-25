@@ -27,6 +27,12 @@ final class Beam extends View {
     static int theme(Context c) { return Math.min(THEMES.length - 1, Math.max(0, Favs.prefs(c).getInt("theme", 0))); }
     static int force(Context c) { return Math.min(2, Math.max(0, Favs.prefs(c).getInt("force", 1))); }
 
+    /** La couleur d'une appli, vue à travers l'ambiance choisie. */
+    static int tinted(Context c, int color) {
+        float[] h = HUES[theme(c)];
+        return h == null ? color : Icons.hsv(h[0] + (Icons.hue(color) - 180) * .12f, .8f, 1f);
+    }
+
     static final int NIGHT = 0xFF0B0A14;
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG), shade = new Paint();
     private final Bitmap blob = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);

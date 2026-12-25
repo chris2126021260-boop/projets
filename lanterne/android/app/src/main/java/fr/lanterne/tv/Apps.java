@@ -8,12 +8,8 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
-import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Shader;
-import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 
@@ -76,7 +72,7 @@ final class Apps {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         Drawable d = ai.loadIcon(pm);
         e.color = tint(draw(d, 32, 32), key);
-        e.icon = round(d, ic, e.color);
+        e.icon = Icons.face(d, ic, e.color);
         return e;
     }
 
@@ -99,33 +95,6 @@ final class Apps {
         d.setBounds(0, 0, w, h);
         d.draw(new Canvas(b));
         return b;
-    }
-
-    /** L'icône dans un rond plein, comme sur les téléphones Pixel. */
-    static Bitmap round(Drawable d, int size, int color) {
-        Bitmap flat = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(flat);
-        if (Build.VERSION.SDK_INT >= 26 && d instanceof AdaptiveIconDrawable) {
-            // les deux couches débordent d'un quart de chaque côté, par convention Android
-            AdaptiveIconDrawable a = (AdaptiveIconDrawable) d;
-            int o = size / 4;
-            for (Drawable layer : new Drawable[]{a.getBackground(), a.getForeground()}) if (layer != null) {
-                layer.setBounds(-o, -o, size + o, size + o);
-                layer.draw(c);
-            }
-        } else {
-            float[] v = new float[3];
-            Color.colorToHSV(color, v);
-            c.drawColor(Color.HSVToColor(new float[]{v[0], .16f, 1f}));
-            int o = Math.round(size * .19f);
-            d.setBounds(o, o, size - o, size - o);
-            d.draw(c);
-        }
-        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setShader(new BitmapShader(flat, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-        new Canvas(out).drawCircle(size / 2f, size / 2f, size / 2f, p);
-        return out;
     }
 
     /** Teinte dominante, rendue vive ; une icône grise reçoit une couleur à elle. */
