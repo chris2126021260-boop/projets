@@ -169,7 +169,6 @@ public final class HomeActivity extends Activity {
 
     private void build() {
         root = new FrameLayout(this);
-        root.setClipChildren(false);
         beam = new Beam(this);
         root.addView(beam);
         slab = new Slab(this);
