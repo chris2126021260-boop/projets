@@ -70,9 +70,11 @@ final class Apps {
         e.detail = kind(ai.applicationInfo);
         e.intent = new Intent(Intent.ACTION_MAIN).setComponent(e.component)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-        Drawable d = ai.loadIcon(pm);
+        Drawable d = Icons.load(pm, ai);
         e.color = tint(draw(d, 32, 32), key);
-        Icons.dress(e, d, ic);
+        int[] tone = {e.color};
+        e.icon = Icons.round(d, ic, tone);
+        e.color = tone[0];
         return e;
     }
 
