@@ -22,8 +22,10 @@ import android.net.NetworkInfo;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.TextUtils;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -53,7 +55,7 @@ public final class HomeActivity extends Activity {
 
     private float u;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final ExecutorService work = Executors.newSingleThreadExecutor();
+    private final ExecutorService work = Executors.newSingleThreadExecutor(), draw = Executors.newSingleThreadExecutor();
 
     private FrameLayout root;
     private Beam beam;
@@ -140,6 +142,7 @@ public final class HomeActivity extends Activity {
         unregisterReceiver(ticks);
         unregisterReceiver(packages);
         work.shutdownNow();
+        draw.shutdownNow();
         super.onDestroy();
     }
 
@@ -194,13 +197,13 @@ public final class HomeActivity extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
         page.setClipChildren(false);
         page.setClipToPadding(false);
-        page.setPadding(px(36), px(4), 0, 0);
+        page.setPadding(px(36), px(14), 0, 0);
         scroll = new Scroller(this);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroll.setFocusable(false);
         scroll.addView(page);
-        root.addView(scroll, at(px(500), px(472), Gravity.TOP | Gravity.LEFT, 0, 68, 0, 0));
+        root.addView(scroll, at(px(500), px(482), Gravity.TOP | Gravity.LEFT, 0, 58, 0, 0));
 
         dots = new LinearLayout(this);
         dots.setOrientation(LinearLayout.VERTICAL);
@@ -233,7 +236,9 @@ public final class HomeActivity extends Activity {
     private void load() {
         final int ic = px(Tile.ROUND * 1.13f);
         work.execute(() -> {
+            long from = SystemClock.uptimeMillis();
             List<Entry> got = Apps.load(getApplicationContext(), ic);
+            Log.i("Lanterne", got.size() + " applis en " + (SystemClock.uptimeMillis() - from) + " ms");
             ui.post(() -> {
                 if (!alive) return;
                 apps = got;
@@ -280,7 +285,7 @@ public final class HomeActivity extends Activity {
             r.add(add(line, new Tile(this, order.get(i), rows.size() - 1, u), Tile.W, Tile.H));
         }
         int lines = rows.size() - 1, pages = (lines + LINES - 1) / LINES;
-        page.setMinimumHeight(px(4) + pages * LINES * px(Tile.H) + px(12));   // la dernière page se cale en haut
+        page.setMinimumHeight(px(14) + pages * LINES * px(Tile.H) + px(12));   // la dernière page se cale en haut
         if (pages > 1) for (int i = 0; i < pages; i++) dot(i);
         showDot();
 
@@ -345,18 +350,21 @@ public final class HomeActivity extends Activity {
         words.animate().alpha(1f).translationY(0).setDuration(320).setInterpolator(new OvershootInterpolator(1.8f)).start();
         beam.to(t.entry.color);
         slab.to(Beam.tinted(this, t.entry.color), still());
+        logo.show(t.entry.icon, t.entry.color);   // la petite image tout de suite, la nette juste après
         ui.removeCallbacks(showLogo);
-        ui.postDelayed(showLogo, 90);   // rien à dessiner pendant un défilement rapide
+        ui.postDelayed(showLogo, 120);
     }
 
     private void loadLogo() {
         final Tile t = hot;
         if (t == null) return;
-        work.execute(() -> {
+        draw.execute(() -> {
+            long from = SystemClock.uptimeMillis();
             Bitmap b;
             try { b = Icons.of(this, t.entry, px(BIG)); } catch (RuntimeException x) { b = t.entry.icon; }
             final Bitmap got = b;
-            ui.post(() -> { if (alive && hot == t) logo.show(got, t.entry.color); });
+            Log.i("Lanterne", "logo en " + (SystemClock.uptimeMillis() - from) + " ms");
+            ui.post(() -> { if (alive && hot == t) logo.sharpen(got); });
         });
     }
 

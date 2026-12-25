@@ -44,6 +44,12 @@ final class Logo extends View {
         invalidate();
     }
 
+    /** Remplace l'image en cours par sa version nette, sans refaire le tour. */
+    void sharpen(Bitmap b) {
+        if (next != null) next = b; else now = b;
+        invalidate();
+    }
+
     /** Position de la souris, de -1 à 1. */
     void aim(float x, float y) { aimX = x; aimY = y; if (still) invalidate(); }
 

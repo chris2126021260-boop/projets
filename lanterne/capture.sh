@@ -10,12 +10,13 @@ adb shell am start -W -n fr.lanterne.tv/.HomeActivity
 sleep 8
 snap 1-accueil
 key DPAD_RIGHT; snap 2-droite
-key DPAD_RIGHT; adb shell input keyevent DPAD_LEFT; sleep 0.2; adb exec-out screencap -p > captures/3-bascule.png
+key DPAD_RIGHT; sleep 1; adb shell input keyevent DPAD_LEFT; adb exec-out screencap -p > captures/3-bascule.png
 key DPAD_DOWN; snap 4-bas
 key DPAD_UP DPAD_UP DPAD_RIGHT; snap 5-barre
 key DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_CENTER; sleep 2; snap 6-reglages
 key BACK; sleep 1; key DPAD_DOWN MENU; sleep 1; snap 7-options
 key BACK; sleep 1
+adb logcat -d -s Lanterne | tee -a captures/accueil.txt
 adb shell settings put secure enabled_accessibility_services fr.lanterne.tv/fr.lanterne.tv.HomeKeyService
 adb shell settings put secure accessibility_enabled 1
 sleep 3

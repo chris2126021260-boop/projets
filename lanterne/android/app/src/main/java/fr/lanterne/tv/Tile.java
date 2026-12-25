@@ -16,7 +16,7 @@ import android.view.animation.OvershootInterpolator;
 
 /** Un jeton en relief : une appli avec son nom, ou un petit bouton de la barre du haut. */
 final class Tile extends View {
-    static final int W = 150, H = 152, ROUND = 98, SMALL = 38;   // en "u"
+    static final int W = 150, H = 152, ROUND = 96, SMALL = 38;   // en "u"
     final Entry entry;
     final int row;
     private final float u, d;
@@ -89,6 +89,6 @@ final class Tile extends View {
         if (small) return;
         text.setColor(0xFFFFFFFF);
         c.drawText(TextUtils.ellipsize(entry.label, text, getWidth() - 8 * u, TextUtils.TruncateAt.END).toString(),
-                x, y + r + 27 * u, text);
+                x, y + r + 25 * u, text);
     }
 }

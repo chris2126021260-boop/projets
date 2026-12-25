@@ -348,7 +348,7 @@ public final class SettingsActivity extends Activity {
         head(e.label, fav ? "En premier" : e.system ? "Appli du système" : "Appli installée");
         grid(3);
         card("ouvrir", R.drawable.ic_play, null, "Ouvrir", "", e.color, false, 76, () -> { if (!Sys.start(this, e.intent)) Sys.no(this); });
-        card("favori", R.drawable.ic_star, null, fav ? "Ne plus mettre en premier" : "Mettre en premier", "", hue(45), fav, 76,
+        card("favori", R.drawable.ic_star, null, fav ? "Retirer du début" : "Mettre en premier", "", hue(45), fav, 76,
                 () -> { Favs.toggle(this, e.key); show("app", "favori", 0); });
         if (fav) {
             card("gauche", R.drawable.ic_left, null, "Avancer", place(e, 0), hue(205), false, 76, () -> { Favs.shift(this, Apps.cache, e.key, -1); show("app", "gauche", 0); });

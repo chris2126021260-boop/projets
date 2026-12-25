@@ -114,22 +114,24 @@ final class Icons {
         Bitmap sil = logo.extractAlpha();
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         int deep = Math.max(2, Math.round(size * .035f));
-        float r = outline ? size * .022f : 0;
-        p.setColor(dark & 0xFFFFFF | 0x2E000000);   // ombre portée douce
-        for (int i = 1; i <= 4; i++) ringed(c, sil, p, r + i * size * .006f, deep * 1.7f);
+        if (outline) sil = wider(sil, size * .022f, size);
+        Bitmap soft = wider(sil, size * .016f, size);
+        p.setColor(dark & 0xFFFFFF | 0x66000000);   // ombre portée
+        c.drawBitmap(soft, 0, deep * 1.7f, p);
         p.setColor(dark);
-        for (int i = deep; i >= 1; i--) ringed(c, sil, p, r, i);
-        if (outline) { p.setColor(0xFFFFFFFF); ringed(c, sil, p, r, 0); }
+        for (int i = deep; i >= 1; i--) c.drawBitmap(sil, 0, i, p);
+        if (outline) { p.setColor(0xFFFFFFFF); c.drawBitmap(sil, 0, 0, p); }
         c.drawBitmap(logo, 0, 0, null);
-        sil.recycle();
     }
 
-    private static void ringed(Canvas c, Bitmap sil, Paint p, float r, float down) {
-        if (r < .5f) { c.drawBitmap(sil, 0, down, p); return; }
+    private static Bitmap wider(Bitmap sil, float r, int size) {
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ALPHA_8);
+        Canvas c = new Canvas(out);
         for (int k = 0; k < 14; k++) {
             double a = k * Math.PI / 7;
-            c.drawBitmap(sil, (float) Math.cos(a) * r, down + (float) Math.sin(a) * r, p);
+            c.drawBitmap(sil, (float) Math.cos(a) * r, (float) Math.sin(a) * r, null);
         }
+        return out;
     }
 
     private static boolean pale(Bitmap b) {
