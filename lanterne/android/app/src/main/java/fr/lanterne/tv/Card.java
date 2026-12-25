@@ -25,11 +25,11 @@ final class Card extends View {
     private final float u;
     private final boolean on;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), ring = new Paint(Paint.ANTI_ALIAS_FLAG),
-            spot = new Paint(Paint.ANTI_ALIAS_FLAG), side = new Paint(Paint.ANTI_ALIAS_FLAG), rim = new Paint(Paint.ANTI_ALIAS_FLAG), pic = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            pic = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final TextPaint big = new TextPaint(Paint.ANTI_ALIAS_FLAG), small = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF box = new RectF();
+    private final android.graphics.Path clip = new android.graphics.Path();
     private boolean hot;
-    private Bitmap disc;
 
     Card(Context c, float u, String key, int icon, Bitmap round, String title, String sub, int color, boolean on) {
         super(c);
@@ -48,9 +48,6 @@ final class Card extends View {
         ring.setStyle(Paint.Style.STROKE);
         ring.setStrokeWidth(3 * u);
         ring.setColor(0xFFFFFFFF);
-        spot.setColor(0x38FFFFFF);
-        rim.setStyle(Paint.Style.STROKE);
-        setCameraDistance(getResources().getDisplayMetrics().density * 6000);
     }
 
     /** La même teinte, assez foncée pour porter du texte blanc. */
@@ -80,40 +77,40 @@ final class Card extends View {
         if (hot == h) return;
         hot = h;
         float s = h ? 1.05f : 1f;
-        if (h) { setRotationX(16); setRotationY(-9); }
-        animate().rotationX(0).rotationY(0).scaleX(s).scaleY(s).setDuration(h ? 280 : 150).setInterpolator(h ? new OvershootInterpolator(3f) : null).start();
+        animate().scaleX(s).scaleY(s).setDuration(h ? 280 : 150).setInterpolator(h ? new OvershootInterpolator(3f) : null).start();
         setZ(h ? 1 : 0);
         invalidate();
     }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
-        rim.setShader(new LinearGradient(0, 0, 0, h, 0xB3FFFFFF, 0x0DFFFFFF, Shader.TileMode.CLAMP));
-        fill.setShader(new LinearGradient(0, 0, w, h, deep(color, -14), deep(color, 38), Shader.TileMode.CLAMP));
+        fill.setShader(new LinearGradient(0, 0, w, h, deep(color, 0), deep(color, Icons.near(Icons.hue(color), 34) - Icons.hue(color)), Shader.TileMode.CLAMP));
     }
 
     @Override protected void onDraw(Canvas c) {
-        float w = getWidth(), full = getHeight(), edge = 6 * u, h = full - edge, r = 22 * u;
-        box.set(0, edge, w, full);   // la tranche, puis la face
-        side.setColor(deep(color, -20));
-        c.drawRoundRect(box, r, r, side);
-        side.setColor(0x73000000);
-        c.drawRoundRect(box, r, r, side);
+        float w = getWidth(), h = getHeight(), r = 22 * u;
         box.set(0, 0, w, h);
         c.drawRoundRect(box, r, r, fill);
-        rim.setStrokeWidth(1.6f * u);
-        box.inset(u, u);
-        c.drawRoundRect(box, r - u, r - u, rim);
         boolean tall = h > 90 * u;
+        if (glyph != null) {   // l'icône en géant, coupée par le coin de la carte
+            c.save();
+            clip.reset();
+            clip.addRoundRect(box, r, r, android.graphics.Path.Direction.CW);
+            c.clipPath(clip);
+            int g = Math.round(h * (tall ? .98f : 1.25f)), gx = Math.round(w - g * .72f), gy = Math.round(h - g * .78f);
+            glyph.setBounds(gx, gy, gx + g, gy + g);
+            glyph.setAlpha(hot ? 82 : 46);
+            glyph.draw(c);
+            glyph.setAlpha(255);
+            c.restore();
+        }
         float s = (tall ? 40 : 36) * u, x = 16 * u, y = tall ? 16 * u : (h - s) / 2;
         if (round != null) {
             box.set(x, y, x + s, y + s);
             c.drawBitmap(round, null, box, pic);
         } else if (glyph != null) {
-            if (disc == null) disc = Icons.glyph(glyph, Math.round(s * 1.1f), color);
-            side.setColor(0x59000000);
-            c.drawCircle(x + s / 2, y + s / 2 + 3 * u, s / 2, side);
-            box.set(x, y, x + s, y + s);
-            c.drawBitmap(disc, null, box, pic);
+            int o = Math.round(s * .10f);
+            glyph.setBounds(Math.round(x) + o, Math.round(y) + o, Math.round(x + s) - o, Math.round(y + s) - o);
+            glyph.draw(c);
         }
         float tx = tall ? x : x + s + 12 * u, room = w - tx - (on && !tall ? 34 : 12) * u;
         float line = tall ? h - (sub.isEmpty() ? 18 : 34) * u : h / 2 + (sub.isEmpty() ? 6 : -2) * u;
@@ -129,7 +126,7 @@ final class Card extends View {
         }
         if (hot) {
             float o = 4 * u;
-            c.drawRoundRect(-o, -o, w + o, full + o, r + o, r + o, ring);
+            c.drawRoundRect(-o, -o, w + o, h + o, r + o, r + o, ring);
         }
     }
 }

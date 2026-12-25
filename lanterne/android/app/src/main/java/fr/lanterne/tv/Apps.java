@@ -72,7 +72,7 @@ final class Apps {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         Drawable d = ai.loadIcon(pm);
         e.color = tint(draw(d, 32, 32), key);
-        e.icon = Icons.face(d, ic, e.color);
+        Icons.dress(e, d, ic);
         return e;
     }
 
