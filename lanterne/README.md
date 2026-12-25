@@ -38,7 +38,7 @@ l'émulateur Android TV 11, mais le Wowlink W210 le désactive tout seul.
 Désinstaller Lanterne : l'accueil d'origine revient.
 
 ## Compiler
-Le projet est dans `android/`. GitHub Actions compile l'APK et l'essaie sur un émulateur Android TV 11 à chaque changement.
+Le projet est dans `android/`. GitHub Actions compile l'APK à chaque changement ; sur les branches d'essai, il le teste aussi sur un émulateur Android TV 11.
 La clé de signature `lanterne-debug.keystore` est une clé de test publique : n'installer que les APK de ce dépôt, et utiliser sa propre clé pour distribuer l'appli.
 
 ## Licence
