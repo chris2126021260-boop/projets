@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Lanterne</string>
-    <string name="home_key">Lanterne : bouton Accueil</string>
-    <string name="home_key_description">Ouvre Lanterne avec le bouton Accueil et au démarrage. Le contenu de l\'écran n\'est jamais lu.</string>
+    <string name="home_key">Lanterne : forcer l\'accueil</string>
+    <string name="home_key_description">Ouvre Lanterne au démarrage et à la place de l\'accueil du fabricant. Regarde seulement quel écran s\'ouvre et le bouton Accueil. Rien n\'est enregistré ni envoyé.</string>
     <style name="Lanterne" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#0C0D11</item>
         <item name="android:windowFullscreen">true</item>
