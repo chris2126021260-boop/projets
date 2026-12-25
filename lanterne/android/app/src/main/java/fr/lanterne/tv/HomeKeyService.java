@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ResolveInfo;
 import android.os.SystemClock;
+import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 
 import java.util.ArrayList;
@@ -15,8 +16,9 @@ import java.util.Set;
 
 /**
  * Mode forcé, facultatif, pour les appareils qui imposent leur propre accueil :
- * ouvre Lanterne au démarrage et dès que l'accueil du fabricant s'affiche.
- * Seul le nom de l'écran ouvert est regardé : ni les touches, ni le texte.
+ * ouvre Lanterne au démarrage, au bouton Accueil, et dès que l'accueil du
+ * fabricant s'affiche. Seul le nom de l'écran ouvert est regardé ; rien n'est
+ * enregistré ni envoyé.
  */
 public final class HomeKeyService extends AccessibilityService {
     static volatile boolean on;
@@ -57,6 +59,12 @@ public final class HomeKeyService extends AccessibilityService {
         } else if (!stockPackages.contains(p) && !p.equals("com.android.systemui") && !p.equals("android")) {
             allowStock = false;   // une autre appli est ouverte : la permission s'arrête là
         }
+    }
+
+    @Override protected boolean onKeyEvent(KeyEvent e) {
+        if (e.getKeyCode() != KeyEvent.KEYCODE_HOME) return false;
+        if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) openHome();
+        return true;
     }
 
     private void openHome() {

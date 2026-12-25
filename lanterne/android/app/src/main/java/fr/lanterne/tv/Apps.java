@@ -26,6 +26,9 @@ import java.util.Map;
 
 /** Lecture des applis installées. À appeler hors du fil principal. */
 final class Apps {
+    /** La dernière liste lue, partagée avec les réglages. */
+    static volatile List<Entry> cache = new ArrayList<>();
+
     private static final String[] USUAL = {
             "com.netflix.ninja", "com.netflix.mediaclient",
             "com.google.android.youtube.tv", "com.google.android.youtube",

@@ -19,16 +19,11 @@ Ce n'est pas un système complet : Lanterne remplace l'écran d'accueil, Android
 2. Ouvrir le fichier et autoriser l'installation depuis cette source.
 3. Ouvrir Lanterne, puis **Mettre Lanterne en accueil** > **Choisir comme accueil**.
 
-### Si l'ancien écran revient à l'allumage
-Dans **Écran d'accueil** (rangée Raccourcis), choisir **Ouvrir à l'allumage** et autoriser Lanterne à s'afficher
-par-dessus les autres applis. Android exige ce droit pour ouvrir un écran sans appui ; Lanterne n'affiche rien
-par-dessus vos applis.
-
-En dernier recours, **Forcer Lanterne** passe par un service d'accessibilité. Android affiche alors un avertissement
-générique sur le texte saisi. Ce service regarde seulement quel écran s'ouvre : il n'a accès ni aux touches ni au
-texte, et l'appli n'a pas accès à Internet.
-
-Les deux modes sont vérifiés sur émulateur Android TV 11, redémarrage compris.
+### Si l'ancien écran revient au démarrage
+Certains appareils imposent leur accueil. Ouvrir **Mettre Lanterne en accueil** > **Forcer Lanterne**, puis,
+dans Accessibilité, activer « Lanterne : forcer l'accueil ». Ce service ouvre Lanterne au démarrage et à la
+place de l'accueil du fabricant. Il regarde seulement quel écran s'ouvre et le bouton Accueil ; il n'enregistre
+et n'envoie rien. Vérifié sur émulateur Android TV 11, redémarrage compris.
 
 ### Revenir en arrière
 Désinstaller Lanterne : l'accueil d'origine revient.

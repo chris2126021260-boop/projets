@@ -76,10 +76,10 @@ final class Tile extends View {
     @Override protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight();
         if (glyph != null) {
-            fill.setColor(hot ? entry.color : 0x2EFFFFFF);
+            fill.setColor(hot ? 0xFFFFFFFF : Card.deep(entry.color, 0));
             c.drawRoundRect(box, h / 2, h / 2, fill);
             int g = Math.round(19 * u), x = Math.round(16 * u), y = Math.round((h - g) / 2);
-            glyph.setTint(hot ? 0xFF14121C : entry.color);
+            glyph.setTint(hot ? Card.deep(entry.color, 0) : 0xFFFFFFFF);
             glyph.setBounds(x, y, x + g, y + g);
             glyph.draw(c);
             text.setColor(hot ? 0xFF14121C : 0xFFFFFFFF);
