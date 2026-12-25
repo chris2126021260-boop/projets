@@ -8,7 +8,7 @@ android {
         minSdk 21
         targetSdk 34
         versionCode Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER") ?: "1")
-        versionName "5.1"
+        versionName "6.1"
     }
     // Clé de test volontairement publique : sans clé stable, Android refuse
     // d'installer une nouvelle version par-dessus l'ancienne.

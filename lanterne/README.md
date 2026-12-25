@@ -4,15 +4,14 @@
 
 ![Accueil](images/accueil.png)
 
-- Vos applis, des raccourcis (Wi-Fi, Bluetooth, partage d'écran, son...) et toutes les applis installées
-- Icônes rondes sur fond sombre, avec le logo détouré qui dépasse du rond
-- Le logo de l'appli choisie en grand, dans un décor à ses couleurs
-- Un fond animé qui prend les couleurs de l'appli sélectionnée
-- Maintenir OK sur une appli : la ranger, la déplacer, la désinstaller
+- Les applis en grille 3x3, page par page
+- Des icônes toutes au même style : à plat, un rond plein, un logo centré à la même taille
+- À droite, une grande image aux couleurs de l'appli choisie, qui se fond dans la grille
+- Une barre de raccourcis : réglages, couleurs, Wi-Fi, son, applis, accueil d'origine
+- Maintenir OK (ou le clic) sur une appli : la mettre en premier, la déplacer, la désinstaller
 - Des réglages en plein écran : Wi-Fi, son, couleurs, applis, stockage, appareil
 - Six ambiances de couleurs, trois intensités, fond animé ou fixe
-- L'accueil d'origine reste accessible dans les raccourcis
-- APK léger (moins de 100 Ko), sans publicité ni accès à Internet
+- APK léger (moins de 300 Ko), sans publicité ni accès à Internet
 
 ![Réglages](images/reglages.png)
 
@@ -44,6 +43,8 @@ Désinstaller Lanterne : l'accueil d'origine revient.
 ## Compiler
 Le projet est dans `android/`. GitHub Actions compile l'APK à chaque changement ; sur les branches d'essai, il le teste aussi sur un émulateur Android TV 11.
 La clé de signature `lanterne-debug.keystore` est une clé de test publique : n'installer que les APK de ce dépôt, et utiliser sa propre clé pour distribuer l'appli.
+
+Les images de fond sont calculées par du code écrit pour Lanterne. Les logos viennent des applis installées et restent à leurs propriétaires ; aucun n'est inclus dans le projet.
 
 ## Licence
 MIT (fichier `LICENSE` à la racine).

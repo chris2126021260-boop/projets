@@ -22,10 +22,16 @@ import android.view.View;
  */
 final class Beam extends View {
     static final String[] THEMES = {"Selon l'appli", "Arc-en-ciel", "Coucher de soleil", "Océan", "Forêt", "Bonbon"};
-    static final String[] ABOUT = {"Suit l'icône choisie", "Change sans arrêt", "Orange et rose", "Bleu et turquoise", "Vert et doré", "Rose et violet"};
+    static final String[] ABOUT = {"Suit l'icône choisie", "Change à chaque appli", "Orange et rose", "Bleu et turquoise", "Vert et doré", "Rose et violet"};
     private static final float[][] HUES = {null, null, {16, 334, 44}, {200, 232, 172}, {140, 92, 170}, {322, 276, 350}};
     static int theme(Context c) { return Math.min(THEMES.length - 1, Math.max(0, Favs.prefs(c).getInt("theme", 0))); }
     static int force(Context c) { return Math.min(2, Math.max(0, Favs.prefs(c).getInt("force", 1))); }
+
+    /** La couleur d'une appli, vue à travers l'ambiance choisie. */
+    static int tinted(Context c, int color) {
+        float[] h = HUES[theme(c)];
+        return h == null ? color : Icons.hsv(h[0] + (Icons.hue(color) - 180) * .14f, .8f, 1f);
+    }
 
     static final int NIGHT = 0xFF08080C;
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG), shade = new Paint(), left = new Paint();
