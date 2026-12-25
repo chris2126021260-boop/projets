@@ -1,0 +1,29 @@
+--------- beginning of main
+--------- beginning of system
+12-25 17:46:46.642  4130  4153 I Lanterne: 13 applis en 248 ms
+12-25 17:46:47.254  4130  4156 I Lanterne: décor en 30 ms
+12-25 17:46:57.866  4130  4156 I Lanterne: décor en 14 ms
+12-25 17:47:01.354  4130  4156 I Lanterne: décor en 3 ms
+12-25 17:47:03.581  4130  4156 I Lanterne: décor en 7 ms
+12-25 17:47:04.594  4130  4156 I Lanterne: décor en 3 ms
+12-25 17:47:08.126  4130  4156 I Lanterne: décor en 22 ms
+12-25 17:47:09.247  4130  4156 I Lanterne: décor en 3 ms
+12-25 17:47:10.403  4130  4156 I Lanterne: décor en 8 ms
+12-25 17:47:13.912  4130  4156 I Lanterne: décor en 5 ms
+12-25 17:47:15.051  4130  4156 I Lanterne: décor en 2 ms
+12-25 17:47:16.213  4130  4156 I Lanterne: décor en 12 ms
+12-25 17:47:17.429  4130  4156 I Lanterne: décor en 2 ms
+12-25 17:47:18.495  4130  4156 I Lanterne: décor en 4 ms
+12-25 17:47:23.006  4130  4156 I Lanterne: décor en 2 ms
+12-25 17:47:24.153  4130  4156 I Lanterne: décor en 19 ms
+12-25 17:47:25.292  4130  4156 I Lanterne: décor en 3 ms
+12-25 17:47:37.492  4130  4156 I Lanterne: décor en 7 ms
+réglages ouverts :     mResumedActivity: ActivityRecord{912885b u0 com.android.tv.settings/.MainSettings t6}
+bouton Accueil, 1 s :     mResumedActivity: ActivityRecord{b6db21f u0 fr.lanterne.tv/.HomeActivity t5}
+bouton Accueil, 3 s :     mResumedActivity: ActivityRecord{b6db21f u0 fr.lanterne.tv/.HomeActivity t5}
+après redémarrage, essai 5 :     mResumedActivity: ActivityRecord{a65e736 u0 fr.lanterne.tv/.HomeActivity t7}
+après redémarrage, essai 10 :     mResumedActivity: ActivityRecord{a65e736 u0 fr.lanterne.tv/.HomeActivity t7}
+après redémarrage, essai 20 :     mResumedActivity: ActivityRecord{a65e736 u0 fr.lanterne.tv/.HomeActivity t7}
+après redémarrage, essai 30 :     mResumedActivity: ActivityRecord{a65e736 u0 fr.lanterne.tv/.HomeActivity t7}
+appli ouverte :     mResumedActivity: ActivityRecord{406888f u0 com.google.android.youtube.tv/com.google.android.apps.youtube.tv.activity.MainActivity t9}
+fin :     mResumedActivity: ActivityRecord{a65e736 u0 fr.lanterne.tv/.HomeActivity t7}
