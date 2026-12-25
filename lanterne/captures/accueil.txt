@@ -1,0 +1,9 @@
+réglages ouverts :     mResumedActivity: ActivityRecord{b28fbfe u0 com.android.tv.settings/.MainSettings t6}
+bouton Accueil, 1 s :     mResumedActivity: ActivityRecord{867668f u0 fr.lanterne.tv/.HomeActivity t5}
+bouton Accueil, 3 s :     mResumedActivity: ActivityRecord{867668f u0 fr.lanterne.tv/.HomeActivity t5}
+après redémarrage, essai 5 :     mResumedActivity: ActivityRecord{b8d30af u0 fr.lanterne.tv/.HomeActivity t7}
+après redémarrage, essai 10 :     mResumedActivity: ActivityRecord{b8d30af u0 fr.lanterne.tv/.HomeActivity t7}
+après redémarrage, essai 20 :     mResumedActivity: ActivityRecord{b8d30af u0 fr.lanterne.tv/.HomeActivity t7}
+après redémarrage, essai 30 :     mResumedActivity: ActivityRecord{b8d30af u0 fr.lanterne.tv/.HomeActivity t7}
+appli ouverte :     mResumedActivity: ActivityRecord{51cf305 u0 com.google.android.youtube.tv/com.google.android.apps.youtube.tv.activity.MainActivity t9}
+fin :     mResumedActivity: ActivityRecord{b8d30af u0 fr.lanterne.tv/.HomeActivity t7}
