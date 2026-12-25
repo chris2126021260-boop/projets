@@ -1,16 +1,18 @@
 package fr.lanterne.tv;
 
 import android.content.Context;
-import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffXfermode;
-import android.graphics.RadialGradient;
+import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.AdaptiveIconDrawable;
@@ -18,13 +20,14 @@ import android.graphics.drawable.Drawable;
 import android.os.Build;
 
 /**
- * Le dessin des icônes : le logo d'origine, posé en relief sur un jeton brillant.
- * Tout est calculé une fois ; à l'écran, il ne reste que des images à afficher.
+ * Sépare le logo de son fond, pour le poser en grand sur un rond de couleur dont il dépasse.
+ * À plat : pas de reflet ni de biseau, seulement une ombre douce.
  */
 final class Icons {
-    static int hsv(float h, float s, float v) {
-        return Color.HSVToColor(new float[]{(h + 720) % 360, s, v});
-    }
+    /** Le logo occupe BOX fois le diamètre du rond ; son image a de la marge pour l'ombre. */
+    static final float ROOM = 1.36f;
+
+    static int hsv(float h, float s, float v) { return Color.HSVToColor(new float[]{(h + 720) % 360, s, v}); }
 
     static float hue(int color) {
         float[] v = new float[3];
@@ -32,147 +35,172 @@ final class Icons {
         return v[0];
     }
 
-    /** La face du jeton d'une entrée, à la taille voulue. À appeler hors du fil principal. */
-    static Bitmap of(Context c, Entry e, int size) {
-        if (e.component == null) return glyph(c.getDrawable(e.iconRes).mutate(), size, e.color);
-        try {
-            return face(c.getPackageManager().getActivityIcon(e.component), size, e.color);
-        } catch (PackageManager.NameNotFoundException x) {
-            return e.icon;
+    /** Une teinte voisine, en évitant le kaki et le moutarde. */
+    static float near(float h, float by) {
+        float x = (h + by + 720) % 360;
+        return x > 48 && x < 100 && !(h > 48 && h < 100) ? h - by : x;
+    }
+
+    /** Remplit logo et couleurs du rond. "size" : diamètre du rond en pixels. */
+    static void dress(Entry e, Drawable d, int size) {
+        Object[] cut = cut(d, size * 2);
+        Bitmap logo = (Bitmap) cut[0];
+        int back = (int) cut[1];
+        float h = hue(e.color);
+        float[] v = new float[3];
+        Color.colorToHSV(back, v);
+        if (back != 0 && v[2] > .25f && v[1] > .25f) {   // l'icône a déjà sa couleur de fond : on la rend plus vive
+            e.color = hsv(v[0], .8f, 1f);
+            e.discA = hsv(v[0], Math.min(1, v[1] * 1.1f), Math.min(1, v[2] * 1.15f + .08f));
+            e.discB = hsv(near(v[0], 24), Math.min(1, v[1] * 1.15f), Math.max(.35f, v[2] * .72f));
+        } else if (dark(logo)) {   // logo noir : rond clair
+            e.discA = hsv(h, .10f, 1f);
+            e.discB = hsv(near(h, 20), .30f, .95f);
+        } else {   // logo coloré : rond sombre de la même famille
+            e.discA = hsv(h, .86f, .66f);
+            e.discB = hsv(near(h, -34), .90f, .30f);
         }
+        e.logo = lift(logo, (boolean) cut[2], size);
+        e.icon = compose(e, size);
     }
 
-    static Bitmap glyph(Drawable d, int size, int color) {
-        Bitmap flat = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(flat);
-        float h = hue(color);
-        wash(c, size, hsv(h + 24, .62f, 1f), Card.deep(color, -16));
-        Bitmap logo = layer(size);
-        int o = Math.round(size * .25f);
-        d.setTint(0xFFFFFFFF);
-        d.setBounds(o, o, size - o, size - o);
-        d.draw(new Canvas(logo));
-        relief(c, logo, size, hsv(h - 20, .95f, .32f), false);
-        return finish(flat, size);
+    /** Le grand logo de la présentation. */
+    static Bitmap big(Context c, Entry e, int size) throws android.content.pm.PackageManager.NameNotFoundException {
+        if (e.component == null) {
+            Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Drawable g = c.getDrawable(e.iconRes).mutate();
+            g.setTint(0xFFFFFFFF);
+            g.setBounds(0, 0, size, size);
+            g.draw(new Canvas(b));
+            return lift(b, false, Math.round(size * .8f));
+        }
+        Drawable d = null;
+        try {   // la version la plus fine de l'icône
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            android.content.pm.ActivityInfo ai = pm.getActivityInfo(e.component, 0);
+            int id = ai.getIconResource();
+            if (id != 0) d = pm.getResourcesForApplication(ai.applicationInfo).getDrawableForDensity(id, 640, null);
+        } catch (RuntimeException ignored) { }
+        if (d == null) d = c.getPackageManager().getActivityIcon(e.component);
+        Object[] cut = cut(d, size);
+        return lift((Bitmap) cut[0], (boolean) cut[2], size);
     }
 
-    static Bitmap face(Drawable d, int size, int color) {
-        Bitmap flat = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(flat);
-        float h = hue(color);
-        Bitmap logo = layer(size);
-        Canvas lc = new Canvas(logo);
-        boolean done = false;
+    /** {logo détouré, couleur du fond ou 0, vrai si c'est une tuile pleine} */
+    private static Object[] cut(Drawable d, int size) {
         if (Build.VERSION.SDK_INT >= 26 && d instanceof AdaptiveIconDrawable) {
             AdaptiveIconDrawable a = (AdaptiveIconDrawable) d;
-            // les couches débordent d'un quart de chaque côté, par convention Android
-            int o = size / 4;
             Drawable back = a.getBackground(), front = a.getForeground();
-            Bitmap b = layer(size);
-            if (back != null) { back.setBounds(-o, -o, size + o, size + o); back.draw(new Canvas(b)); }
-            if (front != null) { front.setBounds(-o, -o, size + o, size + o); front.draw(lc); }
-            if (pale(b)) wash(c, size, hsv(h + 34, .10f, 1f), hsv(h - 6, .48f, 1f));   // un fond blanc prend des couleurs
-            else { c.drawBitmap(b, 0, 0, null); light(c, size); }
-            if (cover(logo) > .8f) c.drawBitmap(logo, 0, 0, null);
-            else relief(c, logo, size, hsv(h, .9f, .3f), false);
-            done = true;
+            Bitmap f = null;
+            if (front != null) {
+                f = Apps.draw(front, size, size);
+                Bitmap t = trim(f);
+                if (t != null && t.getWidth() < size * .86f && t.getHeight() < size * .86f)
+                    return new Object[]{t, back == null ? 0 : mean(Apps.draw(back, 24, 24)), false};
+            }
+            // dessin sur tout le fond : on garde une tuile aux coins ronds
+            int s = Math.round(size * 2 / 3f), o = -Math.round(s / 4f);
+            Bitmap all = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(all);
+            for (Drawable l : new Drawable[]{back, front}) if (l != null) { l.setBounds(o, o, s - o, s - o); l.draw(c); }
+            return new Object[]{tile(all), 0, true};
         }
-        if (!done) {   // ancienne icône : un autocollant sur un dégradé vif
-            wash(c, size, hsv(h + 42, .55f, 1f), hsv(h - 14, .86f, .80f));
-            int s = Math.round(size * .60f), o = (size - s) / 2;
-            Bitmap raw = Apps.draw(d, s, s);
-            if (Color.alpha(raw.getPixel(1, 1)) > 200 && Color.alpha(raw.getPixel(s - 2, s - 2)) > 200) {
-                Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);   // carré plein : coins arrondis
-                BitmapShader sh = new BitmapShader(raw, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-                android.graphics.Matrix m = new android.graphics.Matrix();
-                m.setTranslate(o, o);
-                sh.setLocalMatrix(m);
-                p.setShader(sh);
-                lc.drawRoundRect(new RectF(o, o, o + s, o + s), s * .24f, s * .24f, p);
-            } else lc.drawBitmap(raw, o, o, null);
-            relief(c, logo, size, hsv(h - 14, .9f, .34f), true);
-        }
-        return finish(flat, size);
+        Bitmap raw = Apps.draw(d, size, size), t = trim(raw);
+        if (t == null) return new Object[]{raw, 0, false};
+        int w = t.getWidth(), h = t.getHeight(), k = Math.max(2, w / 9);
+        boolean full = Math.abs(w - h) < w * .08f && solid(t, k, h / 2) && solid(t, w - 1 - k, h / 2) && solid(t, w / 2, k)
+                && solid(t, w / 2, h - 1 - k) && solid(t, k, k) && solid(t, w - 1 - k, h - 1 - k);
+        return new Object[]{full ? tile(t) : t, 0, full};
     }
 
-    private static Bitmap layer(int size) { return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888); }
+    private static boolean solid(Bitmap b, int x, int y) { return Color.alpha(b.getPixel(x, y)) > 200; }
 
-    private static void wash(Canvas c, int size, int from, int to) {
-        Paint p = new Paint(Paint.DITHER_FLAG);
-        p.setShader(new LinearGradient(size * .15f, 0, size * .85f, size, from, to, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, size, size, p);
-    }
-
-    private static void light(Canvas c, int size) {
-        Paint p = new Paint();
-        p.setShader(new LinearGradient(size * .15f, 0, size * .85f, size, 0x59FFFFFF, 0x40000000, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, size, size, p);
-    }
-
-    /** Le logo, avec une épaisseur dessous et, si besoin, un contour blanc. */
-    private static void relief(Canvas c, Bitmap logo, int size, int dark, boolean outline) {
-        Bitmap sil = logo.extractAlpha();
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        int deep = Math.max(2, Math.round(size * .035f));
-        if (outline) sil = wider(sil, size * .022f, size);
-        Bitmap soft = wider(sil, size * .016f, size);
-        p.setColor(dark & 0xFFFFFF | 0x66000000);   // ombre portée
-        c.drawBitmap(soft, 0, deep * 1.7f, p);
-        p.setColor(dark);
-        for (int i = deep; i >= 1; i--) c.drawBitmap(sil, 0, i, p);
-        if (outline) { p.setColor(0xFFFFFFFF); c.drawBitmap(sil, 0, 0, p); }
-        c.drawBitmap(logo, 0, 0, null);
-    }
-
-    private static Bitmap wider(Bitmap sil, float r, int size) {
-        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ALPHA_8);
-        Canvas c = new Canvas(out);
-        for (int k = 0; k < 14; k++) {
-            double a = k * Math.PI / 7;
-            c.drawBitmap(sil, (float) Math.cos(a) * r, (float) Math.sin(a) * r, null);
-        }
+    private static Bitmap tile(Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight();
+        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+        new Canvas(out).drawRoundRect(new RectF(0, 0, w, h), w * .25f, w * .25f, p);
         return out;
     }
 
-    private static boolean pale(Bitmap b) {
-        Bitmap s = Bitmap.createScaledBitmap(b, 6, 6, true);
-        float[] v = new float[3];
-        int n = 0;
-        for (int i = 0; i < 36; i++) {
-            int c = s.getPixel(i % 6, i / 6);
-            Color.colorToHSV(c, v);
-            if (Color.alpha(c) < 128 || (v[1] < .14f && v[2] > .82f)) n++;
+    /** Enlève les marges transparentes. */
+    private static Bitmap trim(Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight(), l = w, t = h, r = -1, m = -1;
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) if (px[y * w + x] >>> 24 > 90) {
+            if (x < l) l = x;
+            if (x > r) r = x;
+            if (y < t) t = y;
+            if (y > m) m = y;
         }
-        return n > 24;
+        return r - l < 4 || m - t < 4 ? null : Bitmap.createBitmap(b, l, t, r - l + 1, m - t + 1);
     }
 
-    private static float cover(Bitmap b) {
-        Bitmap s = Bitmap.createScaledBitmap(b, 12, 12, true);
-        int n = 0;
-        for (int i = 0; i < 144; i++) if (Color.alpha(s.getPixel(i % 12, i / 12)) > 200) n++;
-        return n / 144f;
+    private static int mean(Bitmap b) {
+        long r = 0, g = 0, bl = 0, n = 0;
+        for (int y = 0; y < b.getHeight(); y++) for (int x = 0; x < b.getWidth(); x++) {
+            int c = b.getPixel(x, y);
+            if (Color.alpha(c) < 128) continue;
+            r += Color.red(c); g += Color.green(c); bl += Color.blue(c); n++;
+        }
+        return n == 0 ? 0 : Color.rgb((int) (r / n), (int) (g / n), (int) (bl / n));
     }
 
-    /** Découpe en rond, puis reflet du haut et liseré de lumière. */
-    private static Bitmap finish(Bitmap flat, int size) {
-        Bitmap out = layer(size);
+    private static boolean dark(Bitmap logo) {
+        int c = mean(Bitmap.createScaledBitmap(logo, 20, 20, true));
+        return c != 0 && Color.red(c) * .3 + Color.green(c) * .59 + Color.blue(c) * .11 < 62 && hsvMax(c) < 90;
+    }
+
+    private static int hsvMax(int c) { return Math.max(Color.red(c), Math.max(Color.green(c), Color.blue(c))); }
+
+    /** Le logo aux couleurs ravivées, avec une ombre douce, dans une image de ROOM fois "size". */
+    private static Bitmap lift(Bitmap logo, boolean tile, int size) {
+        int full = Math.round(size * ROOM);
+        Bitmap out = Bitmap.createBitmap(full, full, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
-        float m = size / 2f;
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setShader(new BitmapShader(flat, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-        c.drawCircle(m, m, m - .5f, p);
-        flat.recycle();
-        Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
-        g.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
-        g.setShader(new LinearGradient(0, size * .02f, 0, size * .46f, 0x8CFFFFFF, 0x0AFFFFFF, Shader.TileMode.CLAMP));
-        c.drawOval(new RectF(size * .13f, size * .025f, size * .87f, size * .47f), g);
-        g.setShader(new RadialGradient(m, m * .9f, m * 1.1f, new int[]{0, 0, 0x59000000}, new float[]{0, .78f, 1}, Shader.TileMode.CLAMP));
-        c.drawCircle(m, m, m, g);
-        Paint e = new Paint(Paint.ANTI_ALIAS_FLAG);
-        e.setStyle(Paint.Style.STROKE);
-        e.setStrokeWidth(size * .022f);
-        e.setShader(new LinearGradient(0, 0, 0, size, 0xE6FFFFFF, 0x1AFFFFFF, Shader.TileMode.CLAMP));
-        c.drawCircle(m, m, m - size * .014f, e);
+        float box = size * (tile ? .74f : 1f), k = box / Math.max(logo.getWidth(), logo.getHeight());
+        // un logo presque carré paraît plus gros qu'un logo allongé
+        float ratio = Math.min(logo.getWidth(), logo.getHeight()) / (float) Math.max(logo.getWidth(), logo.getHeight());
+        if (!tile) k *= 1.04f - .16f * ratio;
+        Matrix m = new Matrix();
+        m.postTranslate(-logo.getWidth() / 2f, -logo.getHeight() / 2f);
+        m.postScale(k, k);
+        if (tile) m.postRotate(-7);
+        m.postTranslate(full / 2f, full / 2f);
+        Bitmap placed = Bitmap.createBitmap(full, full, Bitmap.Config.ARGB_8888);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        ColorMatrix pep = new ColorMatrix();
+        pep.setSaturation(1.22f);
+        p.setColorFilter(new ColorMatrixColorFilter(pep));
+        new Canvas(placed).drawBitmap(logo, m, p);
+        Paint blur = new Paint();
+        blur.setMaskFilter(new BlurMaskFilter(Math.max(1, size * .055f), BlurMaskFilter.Blur.NORMAL));
+        int[] off = new int[2];
+        Bitmap soft = placed.extractAlpha(blur, off);
+        Paint s = new Paint();
+        s.setColor(0x8C000000);
+        c.drawBitmap(soft, off[0], off[1] + size * .06f, s);
+        c.drawBitmap(placed, 0, 0, null);
+        return out;
+    }
+
+    static Shader disc(Entry e, float x, float y, float r) {
+        return new LinearGradient(x - r * .6f, y - r, x + r * .6f, y + r, e.discA, e.discB, Shader.TileMode.CLAMP);
+    }
+
+    /** Rond et logo en une seule image, pour les listes des réglages. */
+    private static Bitmap compose(Entry e, int size) {
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        float k = .84f, r = size * k / 2, x = size / 2f, y = size - r - 1;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        p.setShader(disc(e, x, y, r));
+        c.drawCircle(x, y, r, p);
+        p.setShader(null);
+        float w = size * k * ROOM / 2, cy = y - r * .16f;
+        c.drawBitmap(e.logo, null, new RectF(x - w, cy - w, x + w, cy + w), p);
         return out;
     }
 }

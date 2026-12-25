@@ -10,6 +10,8 @@ final class Entry {
     Intent intent;
     ComponentName component;   // null pour un raccourci
     boolean system;
+    Bitmap logo;               // le logo seul, avec son ombre
+    int discA, discB;          // dégradé du rond
     Bitmap icon;               // déjà découpée en rond
     int iconRes;               // pour un raccourci
     int color = 0xFFFFA63D;    // teinte vive pour le fond et le halo

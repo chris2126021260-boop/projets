@@ -4,12 +4,14 @@
 
 ![Accueil](images/accueil.png)
 
-- Les applis en grille 3x3, page par page, avec des icônes en relief
-- À droite, le logo de l'appli choisie en grand et en 3D : il se retourne quand on change d'appli et suit la souris
-- Une barre de raccourcis : réglages, couleurs, Wi-Fi, son, applis, accueil d'origine
-- Maintenir OK (ou le clic) sur une appli : la mettre en premier, la déplacer, la désinstaller
+- Vos applis, des raccourcis (Wi-Fi, Bluetooth, partage d'écran, son...) et toutes les applis installées
+- Icônes rondes sur fond sombre, avec le logo détouré qui dépasse du rond
+- Le logo de l'appli choisie en grand, dans un décor à ses couleurs
+- Un fond animé qui prend les couleurs de l'appli sélectionnée
+- Maintenir OK sur une appli : la ranger, la déplacer, la désinstaller
 - Des réglages en plein écran : Wi-Fi, son, couleurs, applis, stockage, appareil
 - Six ambiances de couleurs, trois intensités, fond animé ou fixe
+- L'accueil d'origine reste accessible dans les raccourcis
 - APK léger (moins de 100 Ko), sans publicité ni accès à Internet
 
 ![Réglages](images/reglages.png)
