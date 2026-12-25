@@ -9,9 +9,11 @@ import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.media.tv.TvContract;
 import android.media.tv.TvInputInfo;
 import android.media.tv.TvInputManager;
@@ -27,9 +29,8 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -43,11 +44,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * L'écran d'accueil. Toutes les tailles sont en "u" = largeur d'écran / 960 :
- * les petits projecteurs déclarent souvent une densité fantaisiste.
+ * L'écran d'accueil : les applis en 3x3 à gauche, le logo choisi en grand à droite.
+ * Toutes les tailles sont en "u" = largeur d'écran / 960 : les petits projecteurs
+ * déclarent souvent une densité fantaisiste.
  */
 public final class HomeActivity extends Activity {
-    private static final int COLUMNS = 7, ROLE = 7;
+    private static final int COLUMNS = 3, LINES = 3, BIG = 224;
 
     private float u;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -55,19 +57,18 @@ public final class HomeActivity extends Activity {
 
     private FrameLayout root;
     private Beam beam;
+    private Slab slab;
+    private Logo logo;
     private Scroller scroll;
-    private LinearLayout page, shelves, top;
-    private View hero;
+    private LinearLayout page, top, dots, words;
     private TextView clock, net, title, detail;
-    private ImageView art;
     private View burst;
-    private String shownFavs = "";
-    private boolean entered;
 
     private List<Entry> apps = new ArrayList<>();
     private final List<List<Tile>> rows = new ArrayList<>();   // rows[0] = barre du haut
     private Tile hot;
-    private boolean loaded, alive = true;
+    private String shownFavs = "";
+    private boolean loaded, entered, alive = true;
 
     private final BroadcastReceiver ticks = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { status(); }
@@ -79,7 +80,7 @@ public final class HomeActivity extends Activity {
         }
     };
     private final Runnable reload = this::load;
-    private final Runnable showArt = this::loadArt;
+    private final Runnable showLogo = this::loadLogo;
 
     // ---------- cycle de vie ----------
 
@@ -103,27 +104,35 @@ public final class HomeActivity extends Activity {
         load();
     }
 
+    private boolean still() { return Favs.prefs(this).getBoolean("fixe", false); }
+
+    private void animate(boolean on) {
+        beam.move(on);
+        logo.move(on, still());
+    }
+
+    @Override protected void onStart() { super.onStart(); animate(true); }
+    @Override protected void onStop() { animate(false); super.onStop(); }
+
     @Override protected void onResume() {
         super.onResume();
-        beam.move(true);
         if (burst != null) { root.removeView(burst); burst = null; }
         root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                 | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         status();
-        // le statut "accueil par défaut" a pu changer dans les réglages
-        beam.reload();
-        if (loaded && (ownsHome() == hasSetupPill() || !Favs.raw(this).equals(shownFavs))) render(hot == null ? null : hot.entry.key, -1);
+        beam.reload();   // les couleurs ont pu changer dans les réglages
+        animate(true);
+        if (hot != null) slab.to(Beam.tinted(this, hot.entry.color), still());
+        if (loaded && (ownsHome() == hasSetup() || !Favs.raw(this).equals(shownFavs)))
+            render(hot == null ? null : hot.entry.key);
     }
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         goHome();
     }
-
-    @Override protected void onStop() { beam.move(false); super.onStop(); }
-    @Override protected void onStart() { super.onStart(); beam.move(true); }
 
     @Override protected void onDestroy() {
         alive = false;
@@ -134,85 +143,82 @@ public final class HomeActivity extends Activity {
         super.onDestroy();
     }
 
-    @Override public void onBackPressed() {   // un accueil ne se ferme pas
-        goHome();
-    }
+    @Override public void onBackPressed() { goHome(); }   // un accueil ne se ferme pas
 
     // ---------- construction de l'écran ----------
 
     private int px(float v) { return Math.round(v * u); }
 
-    private TextView text(float size, int color, String face) {
+    private TextView text(float size, String face) {
         TextView v = new TextView(this);
         v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size * u);
-        v.setTextColor(color);
+        v.setTextColor(0xFFFFFFFF);
         v.setTypeface(Typeface.create(face, Typeface.NORMAL));
         v.setIncludeFontPadding(false);
         return v;
     }
 
+    private FrameLayout.LayoutParams at(int w, int h, int gravity, float left, float topM, float right, float bottom) {
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, gravity);
+        lp.setMargins(px(left), px(topM), px(right), px(bottom));
+        return lp;
+    }
+
     private void build() {
         root = new FrameLayout(this);
+        root.setClipChildren(false);
         beam = new Beam(this);
         root.addView(beam);
+        slab = new Slab(this);
+        root.addView(slab);
+
+        logo = new Logo(this, BIG * u);
+        root.addView(logo, at(px(330), px(290), Gravity.TOP | Gravity.LEFT, 603, 72, 0, 0));
+
+        words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setGravity(Gravity.CENTER_HORIZONTAL);
+        title = text(33, "sans-serif-black");
+        title.setGravity(Gravity.CENTER);
+        title.setMaxLines(2);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        title.setShadowLayer(px(4), 0, px(3), 0x80000000);
+        words.addView(title);
+        detail = text(15, "sans-serif-medium");
+        detail.setGravity(Gravity.CENTER);
+        detail.setPadding(0, px(8), 0, 0);
+        words.addView(detail);
+        root.addView(words, at(px(330), -2, Gravity.TOP | Gravity.LEFT, 603, 384, 0, 0));
 
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setClipChildren(false);
-        page.setPadding(0, 0, 0, px(60));
-
-        // barre du haut
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(px(48), 0, px(48), 0);
-        bar.setClipChildren(false);
-        TextView name = text(17, 0xFFFFFFFF, "sans-serif-medium");
-        name.setText(R.string.app_name);
-        bar.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-        top = new LinearLayout(this);
-        top.setClipChildren(false);
-        bar.addView(top);
-        net = text(13, 0xFFFFC98A, "sans-serif");
-        net.setPadding(px(18), 0, 0, 0);
-        bar.addView(net);
-        clock = text(17, 0xFFFFFFFF, "sans-serif-medium");
-        clock.setPadding(px(18), 0, 0, 0);
-        bar.addView(clock);
-        page.addView(bar, new LinearLayout.LayoutParams(-1, px(72)));
-
-        // zone de présentation
-        FrameLayout hero = new FrameLayout(this);
-        this.hero = hero;
-        art = new ImageView(this);
-        FrameLayout.LayoutParams al = new FrameLayout.LayoutParams(px(150), px(150), Gravity.END | Gravity.CENTER_VERTICAL);
-        al.rightMargin = px(110);
-        hero.addView(art, al);
-        LinearLayout words = new LinearLayout(this);
-        words.setOrientation(LinearLayout.VERTICAL);
-        title = text(42, 0xFFFFFFFF, "sans-serif-medium");
-        title.setMaxLines(2);
-        title.setEllipsize(TextUtils.TruncateAt.END);
-        words.addView(title);
-        detail = text(16, 0xFFD5D2CC, "sans-serif");
-        detail.setPadding(0, px(10), 0, 0);
-        words.addView(detail);
-        FrameLayout.LayoutParams wl = new FrameLayout.LayoutParams(px(530), -2, Gravity.BOTTOM);
-        wl.leftMargin = px(48);
-        wl.bottomMargin = px(30);
-        hero.addView(words, wl);
-        page.addView(hero, new LinearLayout.LayoutParams(-1, px(194)));
-
-        shelves = new LinearLayout(this);
-        shelves.setOrientation(LinearLayout.VERTICAL);
-        shelves.setClipChildren(false);
-        page.addView(shelves, new LinearLayout.LayoutParams(-1, -2));
-
+        page.setClipToPadding(false);
+        page.setPadding(px(36), px(4), 0, 0);
         scroll = new Scroller(this);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroll.setFocusable(false);
         scroll.addView(page);
-        root.addView(scroll);
+        root.addView(scroll, at(px(500), px(472), Gravity.TOP | Gravity.LEFT, 0, 68, 0, 0));
+
+        dots = new LinearLayout(this);
+        dots.setOrientation(LinearLayout.VERTICAL);
+        root.addView(dots, at(px(26), -2, Gravity.CENTER_VERTICAL | Gravity.LEFT, 8, 34, 0, 0));
+
+        top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setClipChildren(false);
+        root.addView(top, at(-2, px(60), Gravity.TOP | Gravity.LEFT, 40, 8, 0, 0));
+
+        LinearLayout state = new LinearLayout(this);
+        state.setGravity(Gravity.CENTER_VERTICAL);
+        net = text(14, "sans-serif-medium");
+        net.setPadding(0, 0, px(14), 0);
+        state.addView(net);
+        clock = text(20, "sans-serif-medium");
+        state.addView(clock);
+        root.addView(state, at(-2, px(60), Gravity.TOP | Gravity.RIGHT, 0, 8, 36, 0));
         setContentView(root);
     }
 
@@ -225,7 +231,7 @@ public final class HomeActivity extends Activity {
     }
 
     private void load() {
-        final int ic = px(Tile.ROUND * 1.15f);
+        final int ic = px(Tile.ROUND * 1.13f);
         work.execute(() -> {
             List<Entry> got = Apps.load(getApplicationContext(), ic);
             ui.post(() -> {
@@ -235,121 +241,90 @@ public final class HomeActivity extends Activity {
                 boolean first = !loaded;
                 loaded = true;
                 if (!Favs.prefs(this).contains("favoris") && !got.isEmpty()) Favs.save(this, Apps.firstFavorites(got));
-                render(first || hot == null ? null : hot.entry.key, first || hot == null ? -1 : hot.row);
+                render(first || hot == null ? null : hot.entry.key);
             });
         });
     }
 
-    /** Reconstruit les rangées, puis redonne la sélection à la carte "key". */
-    private void render(String key, int preferredRow) {
+    /** Reconstruit la barre et la grille, puis redonne la sélection à "key". */
+    private void render(String key) {
         shownFavs = Favs.raw(this);
-        shelves.removeAllViews();
+        page.removeAllViews();
         top.removeAllViews();
+        dots.removeAllViews();
         rows.clear();
         hot = null;
 
         List<Tile> bar = new ArrayList<>();
         rows.add(bar);
-        if (!ownsHome()) bar.add(pill(top, shortcut("accueil-defaut", "Mettre Lanterne en accueil",
-                "Pour l'ouvrir avec le bouton Accueil", R.drawable.ic_home, SettingsActivity.open(this, "accueil")), 0));
-        bar.add(pill(top, shortcut("reglages", "Réglages", "Wi-Fi, son, couleurs, applis",
-                R.drawable.ic_settings, SettingsActivity.open(this, "menu")), 0));
-
-        List<Entry> favs = new ArrayList<>();
-        for (String k : Favs.get(this)) for (Entry e : apps) if (e.key.equals(k)) favs.add(e);
-        if (!favs.isEmpty()) {
-            LinearLayout line = shelf("Tes applis");
-            List<Tile> r = new ArrayList<>();
-            for (Entry e : favs) r.add(card(line, e, rows.size()));
-            rows.add(r);
+        for (Entry e : shortcuts()) {
+            e.icon = Icons.glyph(getDrawable(e.iconRes).mutate(), px(Tile.SMALL * 1.13f), e.color);
+            bar.add(add(top, new Tile(this, e, 0, u), Tile.SMALL + 11, Tile.SMALL + 12));
         }
 
-        LinearLayout line = shelf("Raccourcis");
-        List<Tile> quick = new ArrayList<>();
-        for (Entry e : shortcuts()) quick.add(pill(line, e, rows.size()));
-        rows.add(quick);
+        // les applis mises en premier, puis toutes les autres
+        List<Entry> order = new ArrayList<>();
+        for (String k : Favs.get(this)) for (Entry e : apps) if (e.key.equals(k)) order.add(e);
+        for (Entry e : apps) if (!order.contains(e)) order.add(e);
 
-        if (!apps.isEmpty()) {
-            heading("Toutes les applis");
-            LinearLayout grid = null;
-            List<Tile> r = null;
-            for (int i = 0; i < apps.size(); i++) {
-                if (i % COLUMNS == 0) {
-                    grid = new LinearLayout(this);
-                    grid.setClipChildren(false);
-                    grid.setClipToPadding(false);
-                    grid.setPadding(px(48), px(14), px(48), px(6));
-                    shelves.addView(grid);
-                    r = new ArrayList<>();
-                    rows.add(r);
-                }
-                r.add(card(grid, apps.get(i), rows.size() - 1));
+        LinearLayout line = null;
+        List<Tile> r = null;
+        for (int i = 0; i < order.size(); i++) {
+            if (i % COLUMNS == 0) {
+                line = new LinearLayout(this);
+                line.setClipChildren(false);
+                page.addView(line);
+                r = new ArrayList<>();
+                rows.add(r);
             }
+            r.add(add(line, new Tile(this, order.get(i), rows.size() - 1, u), Tile.W, Tile.H));
         }
+        int lines = rows.size() - 1, pages = (lines + LINES - 1) / LINES;
+        page.setMinimumHeight(px(4) + pages * LINES * px(Tile.H) + px(12));   // la dernière page se cale en haut
+        if (pages > 1) for (int i = 0; i < pages; i++) dot(i);
+        showDot();
 
-        if (!entered && !apps.isEmpty()) {   // arrivée en vague, une seule fois
+        if (!entered && !order.isEmpty()) {   // les jetons arrivent un par un, une seule fois
             entered = true;
-            int k = 0;
-            for (int i = 0; i < shelves.getChildCount(); i++) {
-                View v = shelves.getChildAt(i);
-                v.setAlpha(0f);
-                v.setTranslationY(px(50));
-                v.animate().alpha(1f).translationY(0).setDuration(480).setStartDelay(70L * k++)
-                        .setInterpolator(new android.view.animation.DecelerateInterpolator(2f)).start();
+            for (int i = 1; i < rows.size() && i <= LINES; i++) for (int j = 0; j < rows.get(i).size(); j++) {
+                Tile t = rows.get(i).get(j);
+                t.setScaleX(.2f);
+                t.setScaleY(.2f);
+                t.setRotationY(-120);
+                t.setAlpha(0f);
+                t.animate().alpha(1).scaleX(1).scaleY(1).rotationY(0).setStartDelay(60L * ((i - 1) * COLUMNS + j)).setDuration(520)
+                        .setInterpolator(new OvershootInterpolator(1.6f)).start();
             }
         }
 
         Tile back = null;
-        if (key != null) for (List<Tile> r : rows) for (Tile t : r)
-            if (t.entry.key.equals(key) && (back == null || t.row == preferredRow)) back = t;
+        if (key != null) for (List<Tile> x : rows) for (Tile t : x) if (t.entry.key.equals(key)) back = t;
         final Tile target = back;
-        shelves.post(() -> { if (target != null && target.isAttachedToWindow()) focus(target); else goHome(); });
+        page.post(() -> { if (target != null && target.isAttachedToWindow()) focus(target); else goHome(); });
     }
 
-    private void heading(String s) {
-        TextView h = text(15, 0xFFE9E7E2, "sans-serif-medium");
-        h.setText(s);
-        h.setPadding(px(48), px(10), 0, px(2));
-        shelves.addView(h);
+    private void dot(int n) {
+        View v = new View(this);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0xFFFFFFFF);
+        g.setCornerRadius(px(5));
+        v.setBackground(new android.graphics.drawable.InsetDrawable(g, px(8), px(4), px(8), px(4)));
+        v.setOnClickListener(x -> scroll.smoothScrollTo(0, n * LINES * px(Tile.H)));
+        dots.addView(v, new LinearLayout.LayoutParams(px(26), px(34)));
     }
 
-    private LinearLayout shelf(String s) {
-        heading(s);
-        HorizontalScrollView hs = new HorizontalScrollView(this) {
-            // la mise en page décide seule du défilement
-            @Override protected int computeScrollDeltaToGetChildRectOnScreen(Rect r) { return 0; }
-        };
-        hs.setHorizontalScrollBarEnabled(false);
-        hs.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        hs.setFocusable(false);
-        hs.setClipToPadding(false);
-        LinearLayout line = new LinearLayout(this);
-        line.setClipChildren(false);
-        line.setClipToPadding(false);
-        line.setPadding(px(48), px(14), px(48), px(10));
-        hs.addView(line);
-        shelves.addView(hs);
-        return line;
+    private void showDot() {
+        int now = Math.round(scroll.getScrollY() / (float) (LINES * px(Tile.H)));
+        for (int i = 0; i < dots.getChildCount(); i++) dots.getChildAt(i).setAlpha(i == now ? 1f : .35f);
     }
 
-    private Tile card(LinearLayout into, Entry e, int row) {
-        return add(into, new Tile(this, e, row, u), px(Tile.W), px(Tile.H), px(17));
-    }
-
-    private Tile pill(LinearLayout into, Entry e, int row) {
-        Tile t = new Tile(this, e, row, u);
-        return add(into, t, t.pillWidth(), px(40), px(12));
-    }
-
-    private Tile add(LinearLayout into, Tile t, int w, int h, int gap) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h);
-        lp.rightMargin = gap;
-        into.addView(t, lp);
+    private Tile add(LinearLayout into, Tile t, int w, int h) {
+        into.addView(t, new LinearLayout.LayoutParams(px(w), px(h)));
         t.setOnClickListener(v -> open(t));
         t.setOnLongClickListener(v -> { if (t.entry.component == null) return false; options(t); return true; });
         t.setOnFocusChangeListener((v, on) -> { if (on) select(t); });
-        t.setOnHoverListener((v, ev) -> {          // télécommande "air mouse"
-            if (ev.getAction() == MotionEvent.ACTION_HOVER_ENTER) select(t);
+        t.setOnHoverListener((v, e) -> {          // souris : on choisit sans faire défiler
+            if (e.getAction() == MotionEvent.ACTION_HOVER_ENTER) select(t);
             return false;
         });
         return t;
@@ -364,58 +339,30 @@ public final class HomeActivity extends Activity {
         t.setHot(true);
         title.setText(t.entry.label);
         detail.setText(t.entry.detail);
-        for (View w : new View[]{title, detail}) {
-            w.animate().cancel();
-            w.setAlpha(0f);
-            w.setTranslationX(-px(18));
-            w.animate().alpha(1f).translationX(0).setDuration(260).setStartDelay(w == detail ? 60 : 0).start();
-        }
+        words.animate().cancel();
+        words.setAlpha(0f);
+        words.setTranslationY(px(22));
+        words.animate().alpha(1f).translationY(0).setDuration(320).setInterpolator(new OvershootInterpolator(1.8f)).start();
         beam.to(t.entry.color);
-        art.animate().cancel();
-        art.setAlpha(0f);
-        ui.removeCallbacks(showArt);
-        ui.postDelayed(showArt, 140);   // rien à charger pendant un défilement rapide
+        slab.to(Beam.tinted(this, t.entry.color), still());
+        ui.removeCallbacks(showLogo);
+        ui.postDelayed(showLogo, 90);   // rien à dessiner pendant un défilement rapide
     }
 
-    private void loadArt() {
+    private void loadLogo() {
         final Tile t = hot;
         if (t == null) return;
         work.execute(() -> {
-            Drawable d = null;
-            try {
-                if (t.entry.component != null) {
-                    Drawable raw = getPackageManager().getActivityIcon(t.entry.component);
-                    d = new android.graphics.drawable.BitmapDrawable(getResources(), Apps.round(raw, px(150), t.entry.color));
-                }
-                else { d = getDrawable(t.entry.iconRes).mutate(); d.setTint(0xFFFFFFFF); }
-            } catch (PackageManager.NameNotFoundException | RuntimeException ignored) { }
-            final Drawable got = d;
-            ui.post(() -> {
-                if (!alive || hot != t) return;
-                art.setImageDrawable(got);
-                art.setScaleX(.6f);
-                art.setScaleY(.6f);
-                art.setRotation(-10);
-                art.animate().alpha(1f).scaleX(1f).scaleY(1f).rotation(0).setDuration(420)
-                        .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
-            });
+            Bitmap b;
+            try { b = Icons.of(this, t.entry, px(BIG)); } catch (RuntimeException x) { b = t.entry.icon; }
+            final Bitmap got = b;
+            ui.post(() -> { if (alive && hot == t) logo.show(got, t.entry.color); });
         });
     }
 
     private void focus(Tile t) {
         if (!t.requestFocus()) select(t);
-        // vertical : le haut de page pour les premières rangées, sinon la rangée au milieu
-        int y = 0;
-        if (t.row > 0) {
-            Rect r = new Rect(0, 0, t.getWidth(), t.getHeight());
-            page.offsetDescendantRectToMyCoords(t, r);
-            if (r.bottom + px(16) > scroll.getHeight()) y = Math.max(0, r.centerY() - scroll.getHeight() / 2);
-        }
-        hero.animate().alpha(y > 0 ? 0f : 1f).setDuration(180).start();
-        scroll.smoothScrollTo(0, y);
-        ViewGroup line = (ViewGroup) t.getParent();
-        if (line.getParent() instanceof HorizontalScrollView)
-            ((HorizontalScrollView) line.getParent()).smoothScrollTo(t.getLeft() - px(48), 0);
+        if (t.row > 0) scroll.smoothScrollTo(0, (t.row - 1) / LINES * LINES * px(Tile.H));
     }
 
     private void goHome() {
@@ -432,8 +379,7 @@ public final class HomeActivity extends Activity {
         if (key == KeyEvent.KEYCODE_DPAD_RIGHT) { if (i < r.size() - 1) focus(r.get(i + 1)); return; }
         int next = hot.row + (key == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1);
         if (next < 0 || next >= rows.size() || rows.get(next).isEmpty()) return;
-        // la carte la plus proche à l'horizontale
-        int x = middle(hot);
+        int x = middle(hot);   // la plus proche à l'horizontale
         Tile best = null;
         for (Tile t : rows.get(next))
             if (best == null || Math.abs(middle(t) - x) < Math.abs(middle(best) - x)) best = t;
@@ -441,15 +387,15 @@ public final class HomeActivity extends Activity {
     }
 
     private static int middle(View v) {
-        int[] p = new int[2];
-        v.getLocationOnScreen(p);
-        return p[0] + v.getWidth() / 2;
+        Rect r = new Rect(0, 0, v.getWidth(), 0);
+        ((ViewGroup) v.getRootView()).offsetDescendantRectToMyCoords(v, r);
+        return r.centerX();
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
         if (k >= KeyEvent.KEYCODE_DPAD_UP && k <= KeyEvent.KEYCODE_DPAD_RIGHT) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN) move(k);
+            if (e.getAction() == KeyEvent.ACTION_DOWN) { logo.aim(0, 0); move(k); }
             return true;
         }
         if (k == KeyEvent.KEYCODE_MENU) {
@@ -457,6 +403,13 @@ public final class HomeActivity extends Activity {
             return true;
         }
         return super.dispatchKeyEvent(e);
+    }
+
+    /** Le grand logo suit la souris. */
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_HOVER_MOVE && root.getWidth() > 0)
+            logo.aim(e.getX() / root.getWidth() * 2 - 1, e.getY() / root.getHeight() * 2 - 1);
+        return super.dispatchGenericMotionEvent(e);
     }
 
     // ---------- actions ----------
@@ -469,14 +422,17 @@ public final class HomeActivity extends Activity {
     /** La couleur de l'appli jaillit de son icône et remplit l'écran, puis l'appli s'ouvre. */
     private void burst(Tile t) {
         if (burst != null) return;
-        int[] p = new int[2], o = new int[2];
-        t.getLocationOnScreen(p);
+        int[] o = new int[2];
         root.getLocationOnScreen(o);
-        int x = p[0] - o[0] + Math.round(t.getWidth() * t.getScaleX() / 2);
-        int y = p[1] - o[1] + Math.round(t.centerY() * t.getScaleY());
+        Rect p = new Rect(0, 0, t.getWidth(), t.getHeight());
+        root.offsetDescendantRectToMyCoords(t, p);
+        int x = p.centerX(), y = p.top + Math.round(t.centerY());
         final View v = new View(this);
-        v.setBackgroundColor(t.entry.color);
+        v.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{Card.deep(t.entry.color, -12), Card.deep(t.entry.color, 44)}));
         v.setClickable(true);
+        v.setZ(2);
+        v.setOutlineProvider(null);
         burst = v;
         root.addView(v);
         v.post(() -> {
@@ -504,15 +460,18 @@ public final class HomeActivity extends Activity {
     /** Le bouton Accueil mène-t-il ici, d'une façon ou d'une autre ? */
     private boolean ownsHome() { return isDefaultHome() || HomeKeyService.on; }
 
-    private boolean hasSetupPill() { return !rows.isEmpty() && rows.get(0).size() > 1; }
+    private boolean hasSetup() {
+        if (!rows.isEmpty()) for (Tile t : rows.get(0)) if (t.entry.key.equals("accueil-defaut")) return true;
+        return false;
+    }
 
     private static Entry shortcut(String key, String label, String detail, int icon, Intent i) {
         Entry e = new Entry();
         // une couleur par raccourci, réparties sur le cercle chromatique
-        int n = icon == R.drawable.ic_wifi ? 205 : icon == R.drawable.ic_bluetooth ? 235 : icon == R.drawable.ic_cast ? 170
-                : icon == R.drawable.ic_display ? 285 : icon == R.drawable.ic_sound ? 330 : icon == R.drawable.ic_storage ? 130
-                : icon == R.drawable.ic_palette ? 300 : icon == R.drawable.ic_apps ? 12 : icon == R.drawable.ic_hdmi ? 60 : icon == R.drawable.ic_settings ? 262 : 36;
-        e.color = android.graphics.Color.HSVToColor(new float[]{n, .55f, 1f});
+        int n = icon == R.drawable.ic_wifi ? 205 : icon == R.drawable.ic_bluetooth ? 232 : icon == R.drawable.ic_cast ? 170
+                : icon == R.drawable.ic_sound ? 330 : icon == R.drawable.ic_storage ? 135 : icon == R.drawable.ic_palette ? 295
+                : icon == R.drawable.ic_apps ? 14 : icon == R.drawable.ic_hdmi ? 60 : icon == R.drawable.ic_settings ? 262 : 38;
+        e.color = Color.HSVToColor(new float[]{n, .75f, 1f});
         e.key = key; e.label = label; e.detail = detail; e.iconRes = icon; e.intent = i;
         return e;
     }
@@ -524,27 +483,30 @@ public final class HomeActivity extends Activity {
 
     private List<Entry> shortcuts() {
         List<Entry> out = new ArrayList<>();
-        try {   // entrées HDMI, quand le fabricant les déclare à Android
-            TvInputManager tv = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
-            if (tv != null) for (TvInputInfo in : tv.getTvInputList()) if (in.isPassthroughInput()) {
-                Intent i = new Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(in.getId()));
-                if (i.resolveActivity(getPackageManager()) != null)
-                    out.add(shortcut("source-" + in.getId(), String.valueOf(in.loadLabel(this)),
-                            "Afficher l'appareil branché", R.drawable.ic_hdmi, i));
-            }
-        } catch (RuntimeException ignored) { }
+        out.add(shortcut("reglages", "Réglages", "Wi-Fi, son, couleurs, applis", R.drawable.ic_settings, SettingsActivity.open(this, "menu")));
+        if (!ownsHome()) out.add(shortcut("accueil-defaut", "Écran d'accueil", "Ouvrir Lanterne avec le bouton Accueil",
+                R.drawable.ic_star, SettingsActivity.open(this, "accueil")));
         out.add(shortcut("couleurs", "Couleurs", "Change l'ambiance de Lanterne", R.drawable.ic_palette, SettingsActivity.open(this, "couleurs")));
         out.add(shortcut("wifi", "Wi-Fi", "État et choix du réseau", R.drawable.ic_wifi, SettingsActivity.open(this, "wifi")));
         out.add(shortcut("son", "Son", "Régler le volume", R.drawable.ic_sound, SettingsActivity.open(this, "son")));
         offer(out, "bluetooth", "Bluetooth", "Associer une enceinte ou un casque", R.drawable.ic_bluetooth, Settings.ACTION_BLUETOOTH_SETTINGS);
         offer(out, "partage", "Partage d'écran", "Afficher l'écran d'un téléphone", R.drawable.ic_cast, "android.settings.CAST_SETTINGS");
         out.add(shortcut("applis", "Applis", "Ranger ou désinstaller", R.drawable.ic_apps, SettingsActivity.open(this, "applis")));
-        out.add(shortcut("stockage", "Stockage", "Espace libre", R.drawable.ic_storage, SettingsActivity.open(this, "stockage")));
+        try {   // entrées HDMI, quand le fabricant les déclare à Android
+            TvInputManager tv = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
+            if (tv != null) for (TvInputInfo in : tv.getTvInputList()) if (in.isPassthroughInput() && out.size() < 9) {
+                Intent i = new Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(in.getId()));
+                if (i.resolveActivity(getPackageManager()) != null)
+                    out.add(shortcut("source-" + in.getId(), String.valueOf(in.loadLabel(this)),
+                            "Afficher l'appareil branché", R.drawable.ic_hdmi, i));
+            }
+        } catch (RuntimeException ignored) { }
         // l'accueil du fabricant reste toujours accessible
         for (ActivityInfo a : HomeKeyService.stockHomes(this)) {
             Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                     .setComponent(new ComponentName(a.packageName, a.name)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             out.add(shortcut("origine-" + a.packageName, "Accueil d'origine", "Revenir à l'écran du fabricant", R.drawable.ic_home, i));
+            break;
         }
         return out;
     }
@@ -554,8 +516,9 @@ public final class HomeActivity extends Activity {
     }
 
     /** ScrollView qui laisse l'accueil décider du défilement. */
-    private static final class Scroller extends ScrollView {
+    private final class Scroller extends ScrollView {
         Scroller(Context c) { super(c); }
         @Override protected int computeScrollDeltaToGetChildRectOnScreen(Rect r) { return 0; }
+        @Override protected void onScrollChanged(int l, int t, int ol, int ot) { super.onScrollChanged(l, t, ol, ot); showDot(); }
     }
 }

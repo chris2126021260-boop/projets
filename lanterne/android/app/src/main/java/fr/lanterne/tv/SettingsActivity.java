@@ -70,7 +70,7 @@ public final class SettingsActivity extends Activity {
         else page = first;
         if (Apps.cache.isEmpty()) {   // relancé seul par Android, sans l'accueil
             new Thread(() -> {
-                List<Entry> got = Apps.load(getApplicationContext(), px(Tile.ROUND * 1.15f));
+                List<Entry> got = Apps.load(getApplicationContext(), px(Tile.ROUND * 1.13f));
                 runOnUiThread(() -> { if (alive) { Apps.cache = got; show(page, null, 0); } });
             }).start();
         }
@@ -327,7 +327,7 @@ public final class SettingsActivity extends Activity {
         head("Applis", "OK pour gérer une appli");
         grid(3);
         for (Entry e : Apps.cache)
-            card(e.key, 0, e.icon, e.label, Favs.get(this).contains(e.key) ? "Dans tes applis" : "", e.color, false, 66,
+            card(e.key, 0, e.icon, e.label, Favs.get(this).contains(e.key) ? "En premier" : "", e.color, false, 66,
                     () -> { app = e.key; show("app", null, 1); });
     }
 
@@ -345,14 +345,14 @@ public final class SettingsActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(96), px(96));
         lp.bottomMargin = px(14);
         body.addView(i, lp);
-        head(e.label, fav ? "Dans tes applis" : e.system ? "Appli du système" : "Appli installée");
+        head(e.label, fav ? "En premier" : e.system ? "Appli du système" : "Appli installée");
         grid(3);
         card("ouvrir", R.drawable.ic_play, null, "Ouvrir", "", e.color, false, 76, () -> { if (!Sys.start(this, e.intent)) Sys.no(this); });
-        card("favori", R.drawable.ic_star, null, fav ? "Retirer de tes applis" : "Ajouter à tes applis", "", hue(45), fav, 76,
+        card("favori", R.drawable.ic_star, null, fav ? "Ne plus mettre en premier" : "Mettre en premier", "", hue(45), fav, 76,
                 () -> { Favs.toggle(this, e.key); show("app", "favori", 0); });
         if (fav) {
-            card("gauche", R.drawable.ic_left, null, "Vers la gauche", place(e, 0), hue(205), false, 76, () -> { Favs.shift(this, Apps.cache, e.key, -1); show("app", "gauche", 0); });
-            card("droite", R.drawable.ic_right, null, "Vers la droite", place(e, 0), hue(168), false, 76, () -> { Favs.shift(this, Apps.cache, e.key, 1); show("app", "droite", 0); });
+            card("gauche", R.drawable.ic_left, null, "Avancer", place(e, 0), hue(205), false, 76, () -> { Favs.shift(this, Apps.cache, e.key, -1); show("app", "gauche", 0); });
+            card("droite", R.drawable.ic_right, null, "Reculer", place(e, 0), hue(168), false, 76, () -> { Favs.shift(this, Apps.cache, e.key, 1); show("app", "droite", 0); });
         }
         card("infos", R.drawable.ic_info, null, "Stockage et arrêt", "Page du système", hue(265), false, 76, () -> {
             if (!Sys.start(this, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))) Sys.page(this, Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS);
