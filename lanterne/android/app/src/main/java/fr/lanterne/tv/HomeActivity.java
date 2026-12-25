@@ -103,6 +103,9 @@ public final class HomeActivity extends Activity {
         load();
     }
 
+    /** Vrai tant que l'accueil est à l'écran (lu par BootReceiver). */
+    static volatile boolean shown;
+
     @Override protected void onResume() {
         super.onResume();
         beam.move(true);
@@ -122,8 +125,8 @@ public final class HomeActivity extends Activity {
         goHome();
     }
 
-    @Override protected void onStop() { beam.move(false); super.onStop(); }
-    @Override protected void onStart() { super.onStart(); beam.move(true); }
+    @Override protected void onStop() { shown = false; beam.move(false); super.onStop(); }
+    @Override protected void onStart() { super.onStart(); shown = true; beam.move(true); }
 
     @Override protected void onDestroy() {
         alive = false;

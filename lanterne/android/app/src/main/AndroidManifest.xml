@@ -10,6 +10,9 @@
         tools:ignore="QueryAllPackagesPermission" />
     <!-- Ouvrir la fenêtre système de désinstallation -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Ouvrir Lanterne à l'allumage : Android 10+ l'exige, rien n'est affiché par-dessus -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -44,6 +47,12 @@
             android:configChanges="keyboard|keyboardHidden|navigation|touchscreen|uiMode"
             android:exported="false"
             android:screenOrientation="landscape" />
+        <receiver android:name=".BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
         <service
             android:name=".HomeKeyService"
             android:exported="true"

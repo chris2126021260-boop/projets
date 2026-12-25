@@ -39,6 +39,19 @@ snap 18-redemarrage
 key DPAD_CENTER; sleep 5; now "appli ouverte"; snap 19-appli
 key HOME; sleep 2; snap 20-retour
 now "fin"
+# Ouvrir au démarrage, sans accessibilité : d'abord sans l'autorisation (témoin), puis avec
+restart() {
+  adb reboot; sleep 5; adb wait-for-device
+  until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 1; done
+  sleep 30
+}
+adb shell settings delete secure enabled_accessibility_services
+adb shell settings put secure accessibility_enabled 0
+restart; now "démarrage sans autorisation"
+adb shell appops set fr.lanterne.tv SYSTEM_ALERT_WINDOW allow
+adb shell am start -W -a android.settings.action.MANAGE_OVERLAY_PERMISSION; sleep 3; now "page de l'autorisation"; snap 21-autorisation
+restart; now "démarrage avec autorisation"; snap 22-demarrage
+adb shell dumpsys activity activities | grep -i -m1 resumed | grep -q fr.lanterne.tv/.HomeActivity || exit 1
 adb shell dumpsys meminfo fr.lanterne.tv | grep -E "TOTAL" | head -2 | tee captures/memoire.txt
 adb logcat -d -b crash > captures/crash.txt
 adb shell pidof fr.lanterne.tv || exit 1

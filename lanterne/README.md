@@ -29,7 +29,11 @@ Ce n'est pas un système complet : Lanterne remplace l'écran d'accueil, Android
 3. Ouvrir Lanterne, puis **Mettre Lanterne en accueil** > **Choisir Lanterne**.
 
 ### Si l'ancien écran revient au démarrage
-Appuyer sur le bouton Accueil de la télécommande ouvre Lanterne. Sur certains appareils, le **Mode forcé**
+Activer **Réglages** > **Écran d'accueil** > **Ouvrir au démarrage**, puis autoriser Lanterne à s'afficher
+par-dessus les autres applis. Lanterne s'ouvre alors toute seule à la fin du démarrage ; l'écran du fabricant peut
+apparaître quelques secondes avant. Méthode testée sur l'émulateur Android TV 11, pas encore sur le Wowlink W210.
+
+Sinon, appuyer sur le bouton Accueil de la télécommande ouvre Lanterne. Sur certains appareils, le **Mode forcé**
 (**Réglages** > **Écran d'accueil**) l'ouvre aussi à l'allumage, grâce à un service d'accessibilité qui regarde
 seulement quel écran s'ouvre et le bouton Accueil ; il n'enregistre et n'envoie rien. Il fonctionne sur
 l'émulateur Android TV 11, mais le Wowlink W210 le désactive tout seul.

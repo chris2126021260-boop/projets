@@ -393,7 +393,7 @@ public final class SettingsActivity extends Activity {
 
     private void home() {
         boolean normal = isDefault(), forced = HomeKeyService.on;
-        head("Écran d'accueil", normal ? "Le bouton Accueil ouvre Lanterne. Si le projecteur s'allume sur son propre écran, appuie sur Accueil."
+        head("Écran d'accueil", normal ? "Le bouton Accueil ouvre Lanterne. Si le projecteur s'allume sur son propre écran, active « Ouvrir au démarrage »."
                 : "Choisis Lanterne pour l'ouvrir avec le bouton Accueil.");
         grid(2);
         card("defaut", R.drawable.ic_home, null, normal ? "Lanterne est l'accueil" : "Choisir Lanterne", "", hue(36), normal, 76, this::askDefault);
@@ -402,6 +402,11 @@ public final class SettingsActivity extends Activity {
                 android.widget.Toast.makeText(this, "Cherche « Accessibilité » dans Système ou Préférences de l'appareil", android.widget.Toast.LENGTH_LONG).show();
             Sys.page(this, Settings.ACTION_ACCESSIBILITY_SETTINGS);
         });
+        if (Build.VERSION.SDK_INT >= 23) {
+            boolean boot = BootReceiver.allowed(this);
+            card("demarrage", R.drawable.ic_play, null, "Ouvrir au démarrage", boot ? "Actif" : "Autorise Lanterne par-dessus les autres applis", hue(145), boot, 76,
+                    () -> Sys.page(this, Settings.ACTION_MANAGE_OVERLAY_PERMISSION));
+        }
         for (ActivityInfo a : HomeKeyService.stockHomes(this))
             card("origine-" + a.packageName, R.drawable.ic_left, null, "Accueil d'origine", String.valueOf(a.loadLabel(getPackageManager())), hue(205), false, 76, () -> {
                 HomeKeyService.allowStock = true;
