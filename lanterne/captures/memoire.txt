@@ -1,2 +1,0 @@
-        TOTAL    35922    23992      624        0    35922    34582    19468     4101
-           TOTAL PSS:    35922            TOTAL RSS:   148052      TOTAL SWAP (KB):        0

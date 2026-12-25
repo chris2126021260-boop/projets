@@ -53,7 +53,7 @@ final class Tile extends View {
         invalidate();
     }
 
-    /** Petit rebond à l'ouverture. */
+    /** Milieu de l'icône : point fixe du zoom, départ de l'ouverture. */
     float centerY() { return glyph != null ? getHeight() / 2f : ROUND * u / 2; }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
@@ -69,8 +69,8 @@ final class Tile extends View {
         float[] turn = {0, 60, -60, 0};
         for (int i = 0; i < 4; i++) c[i] = Color.HSVToColor(new float[]{(base + turn[i] + 360) % 360, .45f, 1f});
         ring.setShader(new SweepGradient(x, y, c, null));
-        halo.setShader(new RadialGradient(x, y, r * 1.5f, new int[]{entry.color, entry.color, entry.color & 0xFFFFFF},
-                new float[]{0, .55f, 1}, Shader.TileMode.CLAMP));
+        halo.setShader(new RadialGradient(x, y, r * 1.32f, new int[]{entry.color, entry.color, entry.color & 0xFFFFFF},
+                new float[]{0, .68f, 1}, Shader.TileMode.CLAMP));
     }
 
     @Override protected void onDraw(Canvas c) {
@@ -89,7 +89,7 @@ final class Tile extends View {
             return;
         }
         float x = w / 2, y = centerY(), r = ROUND * u / 2;
-        if (hot) c.drawCircle(x, y, r * 1.5f, halo);
+        if (hot) c.drawCircle(x, y, r * 1.32f, halo);
         box.set(x - r, y - r, x + r, y + r);
         c.drawBitmap(entry.icon, null, box, pic);
         if (hot) c.drawCircle(x, y, r + 4.5f * u, ring);

@@ -552,12 +552,8 @@ public final class HomeActivity extends Activity {
     }
 
     private void openAccessibility() {
-        // le second nom est celui d'Android TV
-        for (String a : new String[]{Settings.ACTION_ACCESSIBILITY_SETTINGS, "android.settings.ACCESSIBILITY_TV_OEM_LINK"}) {
-            Intent i = new Intent(a);
-            if (!works(i)) continue;
-            try { startActivity(i); return; } catch (RuntimeException ignored) { }
-        }
+        Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+        if (works(i)) { start(i); return; }
         Toast.makeText(this, "Cherchez « Accessibilité » dans Système ou Préférences de l'appareil", Toast.LENGTH_LONG).show();
         start(new Intent(Settings.ACTION_SETTINGS));
     }
