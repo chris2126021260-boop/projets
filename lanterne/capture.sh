@@ -33,6 +33,8 @@ adb reboot; sleep 5; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 1; done
 for i in 5 10 20 30; do sleep 10; now "après redémarrage, essai $i"; done
 snap 14-redemarrage
+key DPAD_CENTER; sleep 5; now "appli ouverte"; snap 15-appli
+key HOME; sleep 2; snap 16-retour
 now "fin"
 adb shell dumpsys meminfo fr.lanterne.tv | grep -E "TOTAL" | head -2 | tee captures/memoire.txt
 adb logcat -d -b crash > captures/crash.txt

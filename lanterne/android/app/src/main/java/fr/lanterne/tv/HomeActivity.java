@@ -55,7 +55,7 @@ import java.util.concurrent.Executors;
  * les petits projecteurs déclarent souvent une densité fantaisiste.
  */
 public final class HomeActivity extends Activity {
-    private static final int COLUMNS = 5, ROLE = 7;
+    private static final int COLUMNS = 7, ROLE = 7;
 
     private float u;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -69,7 +69,8 @@ public final class HomeActivity extends Activity {
     private View hero;
     private TextView clock, net, title, detail;
     private ImageView art;
-    private View panel;
+    private View panel, burst;
+    private boolean entered;
 
     private List<Entry> apps = new ArrayList<>();
     private final List<List<Tile>> rows = new ArrayList<>();   // rows[0] = barre du haut
@@ -114,6 +115,8 @@ public final class HomeActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        beam.move(true);
+        if (burst != null) { root.removeView(burst); burst = null; }
         root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                 | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
@@ -128,6 +131,9 @@ public final class HomeActivity extends Activity {
         closePanel();
         goHome();
     }
+
+    @Override protected void onStop() { beam.move(false); super.onStop(); }
+    @Override protected void onStart() { super.onStart(); beam.move(true); }
 
     @Override protected void onDestroy() {
         alive = false;
@@ -188,7 +194,7 @@ public final class HomeActivity extends Activity {
         FrameLayout hero = new FrameLayout(this);
         this.hero = hero;
         art = new ImageView(this);
-        FrameLayout.LayoutParams al = new FrameLayout.LayoutParams(px(168), px(168), Gravity.END | Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams al = new FrameLayout.LayoutParams(px(150), px(150), Gravity.END | Gravity.CENTER_VERTICAL);
         al.rightMargin = px(110);
         hero.addView(art, al);
         LinearLayout words = new LinearLayout(this);
@@ -204,7 +210,7 @@ public final class HomeActivity extends Activity {
         wl.leftMargin = px(48);
         wl.bottomMargin = px(30);
         hero.addView(words, wl);
-        page.addView(hero, new LinearLayout.LayoutParams(-1, px(230)));
+        page.addView(hero, new LinearLayout.LayoutParams(-1, px(194)));
 
         shelves = new LinearLayout(this);
         shelves.setOrientation(LinearLayout.VERTICAL);
@@ -234,9 +240,9 @@ public final class HomeActivity extends Activity {
             ui.postDelayed(reload, 1500);
             return;
         }
-        final int w = px(164), h = px(92), ic = px(48);
+        final int ic = px(Tile.ROUND * 1.15f);
         work.execute(() -> {
-            List<Entry> got = Apps.load(getApplicationContext(), w, h, ic);
+            List<Entry> got = Apps.load(getApplicationContext(), ic);
             ui.post(() -> {
                 if (!alive) return;
                 apps = got;
@@ -286,12 +292,24 @@ public final class HomeActivity extends Activity {
                     grid = new LinearLayout(this);
                     grid.setClipChildren(false);
                     grid.setClipToPadding(false);
-                    grid.setPadding(px(48), px(9), px(48), px(9));
+                    grid.setPadding(px(48), px(14), px(48), px(6));
                     shelves.addView(grid);
                     r = new ArrayList<>();
                     rows.add(r);
                 }
                 r.add(card(grid, apps.get(i), rows.size() - 1));
+            }
+        }
+
+        if (!entered && !apps.isEmpty()) {   // arrivée en vague, une seule fois
+            entered = true;
+            int k = 0;
+            for (int i = 0; i < shelves.getChildCount(); i++) {
+                View v = shelves.getChildAt(i);
+                v.setAlpha(0f);
+                v.setTranslationY(px(50));
+                v.animate().alpha(1f).translationY(0).setDuration(480).setStartDelay(70L * k++)
+                        .setInterpolator(new android.view.animation.DecelerateInterpolator(2f)).start();
             }
         }
 
@@ -322,14 +340,14 @@ public final class HomeActivity extends Activity {
         LinearLayout line = new LinearLayout(this);
         line.setClipChildren(false);
         line.setClipToPadding(false);
-        line.setPadding(px(48), px(10), px(48), px(12));
+        line.setPadding(px(48), px(14), px(48), px(10));
         hs.addView(line);
         shelves.addView(hs);
         return line;
     }
 
     private Tile card(LinearLayout into, Entry e, int row) {
-        return add(into, new Tile(this, e, row, u), px(160), px(90), px(16));
+        return add(into, new Tile(this, e, row, u), px(Tile.W), px(Tile.H), px(17));
     }
 
     private Tile pill(LinearLayout into, Entry e, int row) {
@@ -360,6 +378,12 @@ public final class HomeActivity extends Activity {
         t.setHot(true);
         title.setText(t.entry.label);
         detail.setText(t.entry.detail);
+        for (View w : new View[]{title, detail}) {
+            w.animate().cancel();
+            w.setAlpha(0f);
+            w.setTranslationX(-px(18));
+            w.animate().alpha(1f).translationX(0).setDuration(260).setStartDelay(w == detail ? 60 : 0).start();
+        }
         beam.to(t.entry.color);
         art.animate().cancel();
         art.setAlpha(0f);
@@ -373,14 +397,21 @@ public final class HomeActivity extends Activity {
         work.execute(() -> {
             Drawable d = null;
             try {
-                if (t.entry.component != null) d = getPackageManager().getActivityIcon(t.entry.component);
-                else { d = getDrawable(t.entry.iconRes).mutate(); d.setTint(0xFFFFC98A); }
+                if (t.entry.component != null) {
+                    Drawable raw = getPackageManager().getActivityIcon(t.entry.component);
+                    d = new android.graphics.drawable.BitmapDrawable(getResources(), Apps.round(raw, px(150), t.entry.color));
+                }
+                else { d = getDrawable(t.entry.iconRes).mutate(); d.setTint(0xFFFFFFFF); }
             } catch (PackageManager.NameNotFoundException | RuntimeException ignored) { }
             final Drawable got = d;
             ui.post(() -> {
                 if (!alive || hot != t) return;
                 art.setImageDrawable(got);
-                art.animate().alpha(1f).setDuration(220).start();
+                art.setScaleX(.6f);
+                art.setScaleY(.6f);
+                art.setRotation(-10);
+                art.animate().alpha(1f).scaleX(1f).scaleY(1f).rotation(0).setDuration(420)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
             });
         });
     }
@@ -449,7 +480,36 @@ public final class HomeActivity extends Activity {
     private void open(Tile t) {
         if (t.entry.intent == null) { homePanel(t); return; }
         HomeKeyService.allowStock = t.entry.key.startsWith("origine-");
-        start(t.entry.intent);
+        burst(t);
+    }
+
+    /** La couleur de l'appli jaillit de son icône et remplit l'écran, puis l'appli s'ouvre. */
+    private void burst(Tile t) {
+        if (burst != null) return;
+        int[] p = new int[2], o = new int[2];
+        t.getLocationOnScreen(p);
+        root.getLocationOnScreen(o);
+        int x = p[0] - o[0] + Math.round(t.getWidth() * t.getScaleX() / 2);
+        int y = p[1] - o[1] + Math.round(t.centerY() * t.getScaleY());
+        final View v = new View(this);
+        v.setBackgroundColor(t.entry.color);
+        v.setClickable(true);
+        burst = v;
+        root.addView(v);
+        v.post(() -> {
+            if (burst != v || !v.isAttachedToWindow()) return;
+            android.animation.Animator a = android.view.ViewAnimationUtils.createCircularReveal(
+                    v, x, y, 0, (float) Math.hypot(root.getWidth(), root.getHeight()));
+            a.setDuration(330);
+            a.start();
+        });
+        ui.postDelayed(() -> { if (burst == v && !start(t.entry.intent)) dropBurst(v); }, 260);
+        ui.postDelayed(() -> dropBurst(v), 2500);   // jamais bloqué sur un écran uni
+    }
+
+    private void dropBurst(View v) {
+        root.removeView(v);
+        if (burst == v) burst = null;
     }
 
     private boolean start(Intent i) {
@@ -540,6 +600,11 @@ public final class HomeActivity extends Activity {
 
     private static Entry shortcut(String key, String label, String detail, int icon, Intent i) {
         Entry e = new Entry();
+        // une couleur par raccourci, réparties sur le cercle chromatique
+        int n = icon == R.drawable.ic_wifi ? 205 : icon == R.drawable.ic_bluetooth ? 235 : icon == R.drawable.ic_cast ? 170
+                : icon == R.drawable.ic_display ? 285 : icon == R.drawable.ic_sound ? 330 : icon == R.drawable.ic_storage ? 130
+                : icon == R.drawable.ic_apps ? 12 : icon == R.drawable.ic_hdmi ? 60 : icon == R.drawable.ic_settings ? 262 : 36;
+        e.color = android.graphics.Color.HSVToColor(new float[]{n, .55f, 1f});
         e.key = key; e.label = label; e.detail = detail; e.iconRes = icon; e.intent = i;
         return e;
     }

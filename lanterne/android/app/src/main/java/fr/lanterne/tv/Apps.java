@@ -8,8 +8,12 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Shader;
+import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 
@@ -30,7 +34,7 @@ final class Apps {
             "fr.francetv.pluzz", "fr.m6.m6replay", "com.spotify.tv.android",
             "com.spotify.music", "com.plexapp.android", "org.videolan.vlc", "org.xbmc.kodi"};
 
-    static List<Entry> load(Context ctx, int cardW, int cardH, int iconSize) {
+    static List<Entry> load(Context ctx, int iconSize) {
         PackageManager pm = ctx.getPackageManager();
         Map<String, ResolveInfo> found = new LinkedHashMap<>();
         // la version TV d'une appli passe avant sa version téléphone
@@ -48,7 +52,7 @@ final class Apps {
         List<Entry> out = new ArrayList<>();
         for (Map.Entry<String, ResolveInfo> f : found.entrySet()) {
             try {
-                out.add(read(pm, f.getKey(), f.getValue().activityInfo, cardW, cardH, iconSize));
+                out.add(read(pm, f.getKey(), f.getValue().activityInfo, iconSize));
             } catch (RuntimeException ignored) {
                 // une appli aux ressources abîmées ne doit pas casser l'accueil
             }
@@ -58,7 +62,7 @@ final class Apps {
         return out;
     }
 
-    private static Entry read(PackageManager pm, String key, ActivityInfo ai, int w, int h, int ic) {
+    private static Entry read(PackageManager pm, String key, ActivityInfo ai, int ic) {
         Entry e = new Entry();
         e.key = key;
         e.component = new ComponentName(ai.packageName, ai.name);
@@ -67,14 +71,9 @@ final class Apps {
         e.detail = kind(ai.applicationInfo);
         e.intent = new Intent(Intent.ACTION_MAIN).setComponent(e.component)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-        Drawable banner = ai.loadBanner(pm);
-        if (banner != null) {
-            e.banner = draw(banner, w, h);
-            e.color = tint(e.banner);
-        } else {
-            e.icon = draw(ai.loadIcon(pm), ic, ic);
-            e.color = tint(e.icon);
-        }
+        Drawable d = ai.loadIcon(pm);
+        e.color = tint(draw(d, 32, 32), key);
+        e.icon = round(d, ic, e.color);
         return e;
     }
 
@@ -99,8 +98,35 @@ final class Apps {
         return b;
     }
 
-    /** Teinte dominante, ramenée à une valeur sombre pour que le texte blanc reste lisible. */
-    private static int tint(Bitmap src) {
+    /** L'icône dans un rond plein, comme sur les téléphones Pixel. */
+    static Bitmap round(Drawable d, int size, int color) {
+        Bitmap flat = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(flat);
+        if (Build.VERSION.SDK_INT >= 26 && d instanceof AdaptiveIconDrawable) {
+            // les deux couches débordent d'un quart de chaque côté, par convention Android
+            AdaptiveIconDrawable a = (AdaptiveIconDrawable) d;
+            int o = size / 4;
+            for (Drawable layer : new Drawable[]{a.getBackground(), a.getForeground()}) if (layer != null) {
+                layer.setBounds(-o, -o, size + o, size + o);
+                layer.draw(c);
+            }
+        } else {
+            float[] v = new float[3];
+            Color.colorToHSV(color, v);
+            c.drawColor(Color.HSVToColor(new float[]{v[0], .16f, 1f}));
+            int o = Math.round(size * .19f);
+            d.setBounds(o, o, size - o, size - o);
+            d.draw(c);
+        }
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new BitmapShader(flat, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+        new Canvas(out).drawCircle(size / 2f, size / 2f, size / 2f, p);
+        return out;
+    }
+
+    /** Teinte dominante, rendue vive ; une icône grise reçoit une couleur à elle. */
+    private static int tint(Bitmap src, String key) {
         Bitmap s = Bitmap.createScaledBitmap(src, 16, 16, true);
         float[] hsv = new float[3];
         double r = 0, g = 0, b = 0, total = 0;
@@ -112,10 +138,10 @@ final class Apps {
             r += k * Color.red(c); g += k * Color.green(c); b += k * Color.blue(c);
             total += k;
         }
-        if (total == 0) return 0xFF343843;
-        Color.RGBToHSV((int) (r / total), (int) (g / total), (int) (b / total), hsv);
-        hsv[1] = Math.min(hsv[1], .78f);
-        hsv[2] = .42f;
+        if (total > 0) Color.RGBToHSV((int) (r / total), (int) (g / total), (int) (b / total), hsv);
+        if (total == 0 || hsv[1] < .2f) hsv[0] = (key.hashCode() & 0x7fffffff) % 360;
+        hsv[1] = .72f;
+        hsv[2] = .95f;
         return Color.HSVToColor(hsv);
     }
 
