@@ -34,7 +34,7 @@ export class Vol{
     const vt=this.env.vent?this.env.vent(this.pos,this.t):[0,0,0];this.vent=vt;const va=[0,1,2].map(i=>this.vit[i]-vt[i]-this.turb[i]);const b=rot(inv(this.q),va);this.va=hypot(...va);this.alpha=atan2(-b[1],max(-b[2],.1));this.beta=atan2(b[0],max(-b[2],5));if(this.va<8){this.alpha*=this.va/8;this.beta*=this.va/8}
     this.mach=this.va/this.atm.a;this.ias=this.va*sqrt(this.atm.r/1.225);this.vb=b;this.vaVec=va;
     this.solh=this.env.sol(this.pos[0],this.pos[2]);this.ra=max(-5,(this.pos[1]-this.a.gh-this.solh.h));const pr=this._ia;this.acc=pr===undefined?0:this.acc||0;}
-  pas(dt){ if(this.etat==='crash'){return} const n=this.ra<60?max(1,Math.ceil(dt/.0045)):max(1,Math.ceil(dt/.0085));for(let i=0;i<n;i++)this.sous(dt/n); const a=(this.ias-(this._ia??this.ias))/dt;this._ia=this.ias;this.acc=(this.acc||0)+(a-(this.acc||0))*min(1,dt*1.5); }
+  pas(dt){ if(this.etat==='crash'){return} const n=this.ra<60?max(1,Math.ceil(dt/(this.reve?.0085:.0045))):max(1,Math.ceil(dt/(this.reve?.017:.0085)));for(let i=0;i<n;i++)this.sous(dt/n); const a=(this.ias-(this._ia??this.ias))/dt;this._ia=this.ias;this.acc=(this.acc||0)+(a-(this.acc||0))*min(1,dt*1.5); }
   sous(dt){ const a=this.a,m=this.masse(),at=this.atm;this.t+=dt;
     /* turbulence */ const tu=this.env.turb||0;for(let i=0;i<3;i++){this.tb[i]+=(-this.tb[i]*.8*dt)+tu*sqrt(dt)*(random()-.5)*5;this.turb[i]+=(this.tb[i]*(i===1?.7:1)-this.turb[i])*min(1,dt*2.5)}
     if(this.sol&&this.vsol<20)this.turb=[0,0,0];
@@ -99,9 +99,9 @@ export class Vol{
   // plus aucun moteur : l'avion plane
   get plane(){return this.panne.every(Boolean)||this.carb<=0||!!this.coupe}
   // urgence avec le pilote auto : il règle lui-même vitesse, volets et train
-  prepare(){const P=this.pa,E=this.E,i=this.ils,n=this.crans.length-1,V=this.vitesses();if(!E||this.sol||!i.via&&!E.face&&E.d<0)return;const pl=this.plane,d=i.via?(i.reste??13000):E.d,ok=c=>this.ias<this.crans[c].vfe*KT-4*KT;
+  prepare(){const P=this.pa,E=this.E,i=this.ils,n=this.crans.length-1,V=this.vitesses();if(!E||this.sol||!i.via&&!E.face&&E.d<0)return;const pl=this.plane,d=(i.via?(i.reste??13000):E.d)*(i.ch&&!i.eau?(i.tot<16000?.58:.8):1),ok=c=>this.ias<this.crans[c].vfe*KT-(i.ch?2:4)*KT;
     let c=pl?(d<9000?min(2,n):0):d<4200?n:d<7000?n-1:d<14000?min(2,n):0;if(pl&&d<2600&&this.ias>V.vapp*.98)c=n;if(c>this.cran&&ok(this.cran+1)&&abs(this.crans[this.cran].v-this.volets)<.05)this.cran++;
-    if(!this.casse)this.trainCmd=!i.eau&&d<(pl?2600:6500)?1:0;const v=c===n&&this.cran===n?V.vapp:V.vapp*(this.cran>=n-1?1.10:1.25),lo=i.pente>3.6?26000:16000,cib=d<lo?(c>this.cran?max(V.vls,min(v,this.crans[this.cran+1].vfe*KT-6*KT)):v):P.vit;if(pl){P.vit=max(V.vls,this.cran?this.vs()*1.3:this.vs(0)*1.28);this.spoilCmd=d>600?cl((this.ias-P.vit-3)/10)*(E.gs>-.3||!P.gs?1:.4):0}else{P.vit+=cl(min(P.vit,cib)-P.vit,-.04,.04);const vf=d>700&&P.gs==='GS'&&this.gazCmd<.08&&this.ias>P.vit+(this.spoilCmd===.6?3:10);if(vf&&!this.spoilCmd)this.spoilCmd=.6;else if(!vf&&this.spoilCmd===.6)this.spoilCmd=0;if(!this.arme&&d<9000)this.arme=true}}
+    if(!this.casse)this.trainCmd=!i.eau&&d<(pl?2600:6500)?1:0;const v=c===n&&this.cran===n?V.vapp:V.vapp*(this.cran>=n-1?1.10:1.25),lo=i.pente>3.6?26000:16000,cib=d<lo?(c>this.cran?max(V.vls,min(v,this.crans[this.cran+1].vfe*KT-(i.ch?16:6)*KT)):v):P.vit;if(pl){P.vit=max(V.vls,this.cran?this.vs()*1.3:this.vs(0)*1.28);this.spoilCmd=d>600?cl((this.ias-P.vit-3)/10)*(E.gs>-.3||!P.gs?1:.4):0}else{P.vit+=cl(min(P.vit,cib)-P.vit,-.04,.04);const vf=d>700&&(P.gs==='GS'||i.ch)&&this.gazCmd<.08&&this.ias>P.vit+(this.spoilCmd===.6?3:10);if(vf&&!this.spoilCmd)this.spoilCmd=.6;else if(!vf&&this.spoilCmd===.6)this.spoilCmd=0;if(!this.arme&&d<9000)this.arme=true}}
   pilote(dt){ const P=this.pa,E=this.ecartIls(),V=max(this.va,40);this.E=E;
     // freinage : pédales, autobrake
     let fr=this.frein;if(this.autofrein&&this.sol&&this.volé&&this.gaz<.2&&this.vsol>3){const cible=[0,1.7,3,5][this.autofrein],dec=-(this.accX||0);this.af=cl((this.af||.2)+(cible-dec)*dt*.35,0,1);fr=max(fr,this.af)}else this.af=.15;if(this.rto){if(!this.sol||this.gazCmd>.3)this.rto=false;else{fr=1;if(this.vsol<.5){this.rto=false;this.parc=true}}}this.freinage+=cl(fr-this.freinage,-dt*4,dt*3);
@@ -117,13 +117,16 @@ export class Vol{
     this.cp=cl((bT-ph)*1.0,-.09,.09);
     // vertical
     let vT;const gam=asin(cl(this.vz/V,-1,1));
-    if(P.gs==='GS'){vT=-this.vsol*tan(this.ils.pente*rad)+cl((E.hT-E.h)*.22,-4,4);const hf=8+max(0,-this.vz)*2.1*lerp(.9,1.25,cl(this.m/400000));if(this.ra<hf){P.gs='FLARE';this.evt?.('flare')}}
+    if(P.gs==='GS'){vT=-this.vsol*tan(this.ils.pente*rad)+cl((E.hT-E.h)*(this.ils.ch?.17:.22),-4,4);const hf=8+max(0,-this.vz)*2.1*lerp(.9,1.25,cl(this.m/400000));if(this.ra<hf){P.gs='FLARE';this.evt?.('flare')}}
     if(P.gs==='FLARE'){vT=-max(.55,.16*this.ra+.35);if(this.sol&&this.solT>.1)P.gs='ROUL'}
     if(!P.gs){if(P.vert==='VS')vT=P.vs;else{const lim=P.deco===4?cl((this.ias-P.vit+4)*1.6,.8,12):this.ias<this.vitesses().vls+4?0:cl((this.ias-P.vit*.93)*2.6,2,this.pos[1]>9000?8:15);vT=cl((P.alt-this.pos[1])*.11,-min(P.vite?17:12,max(5,this.ra*.03)),lim)}
       if(P.vert==='VS'&&sign(P.alt-this.pos[1])===sign(P.vs)&&abs(P.alt-this.pos[1])<max(40,abs(this.vz)*9)){P.vert='ALT'}}
     if(this.plane&&!this.sol&&P.gs!=='FLARE'){const vp=(gam-((P.vit-this.ias)*.05-(this.acc||0))/G)*V;if(!P.gs)vT=vp;else if(this.ias<P.vit)vT=min(vT,vp)}
     if(P.gs==='ROUL'){this.cq=this.ass>.3?-.028:0;this.cp=-ph*.8;const vl=this.vlat();const er=d180(this.ils.cap-this.cap),rl=cl(cl(-E.lat*.9,-6,6)*.5+er*1.0-vl*.4,-12,12);this.pal=cl(rl*.13,-1,1);this.roulePA=cl(rl*.12,-1,1);return}
-    const gT=asin(cl(vT/V,-.26,.35));let qT=cl((gT-gam)*(P.gs==='FLARE'?1.25:.62),-.045,.05);qT+=G/V*tan(ph)*sin(ph)*.95;const lim=this.as*.86;if(this.alpha>lim)qT=min(qT,(lim-this.alpha)*.9);this.cq=qT;
+    const gT=asin(cl(vT/V,-.26,.35));let qT=cl((gT-gam)*(P.gs==='FLARE'?1.25:.62),-.045,.05);
+    // tracé court : amortit la pente pour descendre sans à-coups
+    if(this.ils?.ch&&P.gs!=='FLARE'){const d=(gam-(this.g0??gam))/max(dt,.001);this.g0=gam;this.g1=(this.g1||0)+(d-(this.g1||0))*min(1,dt*2.5);qT=cl(qT-cl(this.g1,-.04,.04)*1.0,-.045,.05)}else{this.g0=undefined;this.g1=0}
+    qT+=G/V*tan(ph)*sin(ph)*.95;const lim=this.as*.86;if(this.alpha>lim)qT=min(qT,(lim-this.alpha)*.9);this.cq=qT;
     if(P.gs==='FLARE'&&this.ra<9){this.pal=cl(d180(this.ils.cap-this.cap)*.10,-.7,.7)}else this.pal=0; }
   /* décollage automatique : 1 volets et freins, 2 roulage et rotation, 3 montée, 4 volets rentrés en accélérant. P.dk : axe de la piste, h : altitude avant d'accélérer */
   decoller(b,h){const P=this.pa;Object.assign(P,{on:true,thr:false,app:false,loc:false,gs:false,deco:1,dk:{x:b.x,z:b.z,cap:b.cap,h},cap:b.cap,lat:'HDG',vert:'ALT'});this.ils=null;this.coupe=false;this.gazCmd=0;this.revOn=false;this.spoilCmd=0;this.arme=false;this.parc=true;this.cran=min(2,this.crans.length-1);this.dm=0}

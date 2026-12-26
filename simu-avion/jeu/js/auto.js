@@ -25,11 +25,26 @@ export function planPiste(v,L,h,vent=[0,0]){const p=v.pos,G=v.a.gh,V=max(v.vsol,
       if(ok)break}}
   return m}
 // à chaque image pendant l'atterrissage automatique : points de passage, axe, volets, train, freins ; refaire() si l'approche est ratée
-export function guide(v,refaire,h){const P=v.pa,c=v.ils,E=v.E;if(v.sol){if(P.gs==='ROUL'&&!v.a.prop)v.revOn=v.vsol>32;return}v.revOn=false;
+export function guide(v,refaire,h){const P=v.pa,c=v.ils,E=v.E;if(v.sol){if(P.gs==='ROUL'&&!v.a.prop)v.revOn=v.vsol>32;return}v.revOn=false;if(c.ch)return suivreChemin(v);
   if(c.via){const dx=c.via[0]-v.pos[0],dz=c.via[1]-v.pos[2],D=hypot(dx,dz);let r=D,q=c.via;for(const s of c.suite){r+=hypot(s[0]-q[0],s[1]-q[1]);q=s}c.reste=13000+max(0,r-9000);const dern=!c.suite.length;
     if(D<v.vsol*(dern?14:9)||dern&&E?.face&&abs(E.loc)<2&&E.d>4000)c.via=c.suite.shift()||null;else{const k=versCap(dx,dz);c.n=(c.n||0)+1;if(c.n%12===1){const o={};c.ev=d180(capSur(v,h,k,.05,o)-k);monter(v,o.k,.05)}P.cap=n360(k+(c.ev||0))}}
   else if(E&&!P.loc){P.cap=n360(c.cap+max(-40,min(40,-E.lat*.02)));if(E.d<3500&&refaire('Mal aligné'))return}
   if(E&&!c.via&&E.d<3800&&E.d>700&&(!P.gs&&E.gs>1.2&&refaire('Trop haut')||E.d<2600&&!v.casse&&(!v.trainCmd||v.cran<v.crans.length-2)&&refaire('Pas prêt à temps')))return;
-  if(!c.via||c.reste<20000)v.prepare();else{const f=v.cran?v.crans[v.cran].vfe*KT-6*KT:1e9;P.vit=min(max(P.vit,v.vitesses().vls+5),f,250*KT);if(v.cran&&v.ias>v.vs(v.crans[v.cran-1].v)*1.32&&abs(v.crans[v.cran].v-v.volets)<.02)v.cran--;v.spoilCmd=v.ias>P.vit+8&&v.vz<-3?.6:0}}
+  if(!c.via||c.reste<20000)v.prepare();else{const f=v.cran?v.crans[v.cran].vfe*KT-6*KT:1e9;P.vit=min(max(P.vit,v.vitesses().vls+5),f,250*KT);if(v.cran&&v.ias>v.vs(v.crans[v.cran-1].v)*1.32&&abs(v.crans[v.cran].v-v.volets)<.02)v.cran--;v.spoilCmd=v.ias>P.vit+8&&v.vz<-3?.6:0}lent(v)}
+// au ras du relief on ralentit, comme un vrai équipage : le GPWS reste muet
+function lent(v){const P=v.pa;if(!v.plane&&v.ils?.via&&!P.gs&&v.ra<680&&v.ra>60)P.vit=min(P.vit,max(v.vitesses().vls+5,212*KT))}
 // relief trop proche dans toutes les directions : monter au mieux
 export function monter(v,k,m){if(k<=m)return;const P=v.pa;P.alt=max(P.alt,v.pos[1]+500);P.vit=min(P.vit,max(v.vitesses().vert,v.vitesses().vls+8));v.spoilCmd=0}
+/* ---------- plan suivi par l'avion ---------- */
+// m : résultat de planPiste (points de passage) ou de tracer (chemin complet m.ch)
+export function engager(v,m){const b=m.b,P=v.pa,V=v.vitesses(),q=m.ch;v.ils={x:b.x,z:b.z,alt:b.alt,cap:b.cap,L:b.L,pente:b.pente,nom:b.nom,ap:b.ap,via:q?[b.x-b.u*m.dv,b.z-b.w*m.dv]:m.via[0]||null,suite:q?[]:m.via.slice(1),auto:1};if(q)Object.assign(v.ils,{ch:q,k:0,h0:m.hc,dv:m.dv,reste:m.d,tot:m.d,ec:0});
+  Object.assign(P,{on:true,thr:true,deco:0,lat:'HDG',cap:q||m.via.length?P.cap:b.cap,vert:'ALT',alt:m.hc,altV:0,app:true,loc:false,gs:false,vite:true,vit:max(V.vls+5,min(max(v.ias,V.vapp*1.25),250*KT))});v.revOn=false;v.spoilCmd=0;v.parc=false;v.autofrein=max(v.autofrein,2);v.calc();v.E=v.ecartIls()}
+// suit un chemin tracé : virages, descente continue, vitesse, volets et train
+function suivreChemin(v){const P=v.pa,c=v.ils,E=v.E,C=c.ch,n=C.length,V=max(v.vsol,50),p=v.pos;let b=1e18,k=c.k;for(let i=c.k;i<min(n,c.k+20);i++){const d=(C[i][0]-p[0])**2+(C[i][1]-p[2])**2;if(d<b){b=d;k=i}}c.k=k;c.ec=Math.sqrt(b);const r=c.reste=C[k][2],tp=tan(c.pente*rad),cib=s=>c.alt+v.a.gh+(max(0,s)+300)*tp,ex=p[1]-cib(r);
+  if(c.via&&E&&E.d>0&&E.d<c.dv+900&&abs(E.lat)<130&&abs(d180(v.route-c.cap))<22&&r<c.dv+900)c.via=null;
+  if(!P.loc){const L=V*5+150;let j=k;while(j<n-1&&C[j][2]>r-L)j++;const dx=C[j][0]-p[0],dz=C[j][1]-p[2],e=d180(versCap(dx,dz)-v.route),a=2*V*V*sin(max(-1.5,min(1.5,e*rad)))/max(hypot(dx,dz),L*.5);/* près du sol on monte d'abord, on tourne après */const bk=15.5*max(0,min(1,(v.ra-25)/70));P.cap=n360(v.route+max(-bk,min(bk,atan(a/9.8)/.028)))}
+  if(!P.gs){P.alt=min(max(c.h0,p[1]<c.h0?c.h0:0),cib(r-V*9));P.vite=true}
+  if(c.sp){c.sp=0;v.spoilCmd=0}v.prepare();lent(v);const vls=v.vitesses().vls,vite=v.ias-P.vit;
+  // trop haut ou trop vite : aérofreins, et train sorti tôt
+  if(v.ra>60&&v.ias>vls*1.1&&v.gazCmd<.12&&r<16000&&(vite>(c.sq?3:8)||!P.gs&&ex>45)){c.sp=c.sq=1;v.spoilCmd=1;if(!v.casse&&r<14000)v.trainCmd=1}else c.sq=0;
+  if(!v.casse&&r<16000&&v.ra<340&&v.ias<235*KT)v.trainCmd=1}

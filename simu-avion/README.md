@@ -40,7 +40,7 @@ Puis ouvre `http://localhost:8000`.
 | Pilote auto | Z, T, I, N | Pilote auto, automanette, approche, navigation |
 | Vue, glisser, pincer | C | Changer de vue, regarder autour, zoomer |
 | Recentrer, ou deux touches rapides | | Remettre la caméra derrière l'avion |
-| Temps ×1 à ×20 | X | Accélérer le temps en vol |
+| Temps ×1 à ×80 | X | Accélérer le temps en vol |
 | DÉCOLLAGE AUTO, ATTERRISSAGE AUTO, SE GARER | H, J | Vol et roulage automatiques |
 | ÉVACUER L'AVION | | Évacuation, à l'arrêt au sol ou après un amerrissage |
 
@@ -54,7 +54,9 @@ Pose le pouce sur le joystick : son socle reste en place tant que le doigt est d
 - **ATTERRISSAGE AUTO** (touche H) : choisit la piste, contourne le relief, sort volets et train, se pose et freine. Avec une destination choisie dans le menu pause, l'avion y va et s'y pose. S'il n'y a pas de piste accessible, il rejoint l'aéroport suivant.
 - **SE GARER** (touche J), après l'atterrissage : l'avion roule par les voies de circulation jusqu'à une porte. « Passer » l'y amène tout de suite.
 
-- **Temps ×1** (touche X), en vol : ×2, ×4, ×8 puis ×20. Le temps redevient normal tout seul près du sol, avant l'atterrissage, sur une alarme ou quand le pilote automatique est coupé. Le soleil suit l'heure du vol.
+- **Temps ×1** (touche X), en vol : ×2, ×4, ×8, ×20, ×40 puis ×80. Le temps redevient normal tout seul près du sol, avant l'atterrissage, sur une alarme ou quand le pilote automatique est coupé. Le soleil suit l'heure du vol.
+
+Avant de se poser, il compare toutes les approches possibles vers les pistes proches (directe, en S, virage court, petit tour), puis vole les plus courtes « en imagination » avec un double de l'avion : même poids, même vitesse, même vent, même relief, mêmes alarmes. Il garde la première qui se pose bien sans alarme. Tout se calcule sur le téléphone, sans Internet : c'est une recherche par simulation, pas un réseau de neurones.
 
 Le pilote automatique surveille son plan : trop haut, trop vite, mal aligné, piste dépassée ou trop courte devant, il remet les gaz, dit pourquoi et prépare un nouvel atterrissage. Sans place à portée, il monte, s'éloigne et continue de chercher. En cas de panne, si le joueur ne réagit pas en 9 secondes, il choisit un endroit et s'y pose.
 
@@ -72,7 +74,7 @@ Une fois l'avion arrêté, « Sortir à pied » fait descendre le commandant de 
 
 ## Évacuation
 
-Le signal sonne, l'équipage donne ses consignes, les portes s'ouvrent et les toboggans se gonflent, sur les deux ponts pour l'A380 et le 747. Chaque passager glisse puis court au point de rassemblement, et les pompiers arrivent. Si un moteur brûle, personne ne sort de ce côté. Après un amerrissage, les passagers montent sur les radeaux et sur les ailes.
+Le signal sonne, l'équipage donne ses consignes, les portes s'ouvrent et les toboggans se gonflent, sur les deux ponts pour l'A380 et le 747. Chaque porte a son toboggan ; aux portes situées au-dessus de l'aile, on marche sur l'aile et on glisse derrière. Chaque passager glisse puis court au point de rassemblement, et les pompiers arrivent. Si un moteur brûle, personne ne sort de ce côté. Après un amerrissage, les passagers montent sur les radeaux et sur les ailes.
 
 ## Aéroports
 

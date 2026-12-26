@@ -34,3 +34,4 @@ button:disabled{opacity:.45}
 #hud.pied #pied{display:flex}#hud.pied #zd,#hud.pied #gaz,#hud.pied #fcu,#hud.pied #b-fcu,#hud.pied #b-vue,#hud.pied #alarme,#hud.pied #mini,#hud.pied #info,#hud.pied #cmd{display:none}#hud.pied #zg{display:block!important}#hud.pied #zg b:nth-of-type(n){display:block!important}
 @media (max-height:400px){#hud:not(.pied) #msg{top:70px;font-size:16px}}
 .portrait #b-tps span{display:none}#hud #b-tps{font-weight:700}#hud #b-tps.on{background:#0f5bb5;border-color:#7cc0ff;color:#fff}#haut [hidden]{display:none}.portrait #haut{gap:4px}.portrait #haut button{padding:0 9px;font-size:14px}
+@media (max-width:480px){#info{top:92px;max-width:62vw;overflow:hidden;text-overflow:ellipsis}}

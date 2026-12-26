@@ -95,15 +95,18 @@ export function hublots(a){ // rangées [y(m, depuis l'axe), s début, s fin]
   if(!a.pax&&!a.mil&&!a.baleine||a.cargo_||a.baleine||(a.mil&&!['p8'].includes(a.id)))return[]; const L=a.L,H=a.h,d=min(H*1.75,L*.16),e=L-H*(a.arr?3.9:2.15);
   if(a.ponts===2)return[[-.02*H-.35,d,e],[H*.245,d*.95,e-3]]; if(a.fam==='b747')return[[.045*H,d*.85,e],[.045*H+2.62,H*1.72,a.bosse+1.5]]; if(a.fam==='b377')return[[.18*H,d*.7,e+2],[-.30*H,L*.32,L*.44]];
   return[[a.h>5?.07*H:.105*H,d,e]]; }
-function portesDe(a){ // [station, hauteur du centre, largeur, hauteur, pont supérieur]
+export function portesDe(a){ // [station, hauteur du centre, largeur, hauteur, pont supérieur]
   const rows=hublots(a),H=a.h,yh=rows[0]?rows[0][0]:.08*H,portes=[];const dp=(s,y,w=1.05,h=1.9,u=0)=>portes.push([s,y,w,h,u]);
-  rows.forEach(([y,s0,s1],r)=>{ if(a.fam==='b377'&&r)return; const n=a.L>60?4:a.L>50?3.4:2; const haut=y-.45; if(a.fam==='b747'&&r)dp(a.bosse-3,haut,1,1.7,1); else for(let i=0;i<=round(n);i++)dp(lerp(s0-1.2,s1+1.2,i/round(n)),haut,1.05,1.9,r); });
-  if(!rows.length&&!a.baleine)dp(H*1.55,yh-.45);
-  if(a.L<50&&rows.length)for(const d of[0,1.6])dp(a.cg*a.L-1+d,yh-.05,.55,1.05);
+  // nombre réel de portes ; près de l'aile, on les place juste devant ou juste derrière (sauf la porte centrale des très longs avions)
+  const cinq=/^(a388|a346|b773|b77w|b779)$/.test(a.id)||a.fam==='b747'&&a.L>60,tr4=/^(a321|a21n|a21x|b752)$/.test(a.id),ra=au(planform(a).st,a.w*.5),av=ra.s-2.5,ar=ra.s+ra.c+1.5,hors=s=>s>av&&s<ar?(s-av<ar-s?av:ar):s;
+  rows.forEach(([y,s0,s1],r)=>{ if(a.fam==='b377'&&r)return; const n=a.ponts===2&&r?2:cinq?4:a.id==='a310'?2:a.L>50||tr4?3:1; const haut=y-.45; if(a.fam==='b747'&&r)dp(a.bosse-3,haut,1,1.7,1); else for(let i=0;i<=round(n);i++){const s=lerp(s0-1.2,s1+1.2,i/n);dp(r&&i===1?av-4.6:r||i===0||n>1&&n%2===0&&i===n/2?s:hors(s),haut,1.05,1.9,r)}; });
+  if(!rows.length)a.baleine?dp(H*1.5,-H*.14):dp(H*1.55,yh-.45);
+  if(a.L<50&&rows.length&&!tr4&&a.id!=='a310')for(const d of[0,1.6])dp(a.cg*a.L-1+d,yh-.05,.55,1.05);
   return portes }
 // issues de secours, dans le repère de l'avion : portes à toboggan et trappes au-dessus de l'aile
+export function posMoteurs(a){if(a.haut)return[];if(a.arr){const f=forme(a),s=f.L-f.lt*.98-a.nl*.25-f.scg,x=a.w*.5+a.nd*.62;return[[x,a.h*.2,s],[-x,a.h*.2,s]]}const st=planform(a).st,b=planform(a).b,scg=forme(a).scg;return a.ey.flatMap(k=>{const y=k*b,o=au(st,y),yE=max(o.z-a.nd*(a.plat?.52:.60)-.32,-a.gh+.42+a.nd/2*(a.plat?.82:1)),z=o.s-a.nl*(a.plat?.80:.70)+.12*o.c-scg;return[y,-y].flatMap(x=>a.jum?[x-a.nd*.56,x+a.nd*.56].map(q=>[q,yE,z]):[[x,yE,z]])})}
 export function sorties(a){const f=forme(a),P=planform(a),scg=f.scg,st=P.st,cote=(s,y)=>{let lo=0,hi=PI;for(let i=0;i<22;i++){const m=(lo+hi)/2;f.rayon(s,m)[1]>y?lo=m:hi=m}return f.rayon(s,lo)[0]};const r=au(st,a.w*.5),te=r.s+r.c,portes=[],ailes=[];
-  for(const[s,y,w,h,u]of portesDe(a)){const xm=cote(s,y);if(w<.8){ailes.push({x:xm,y,z:s-scg,w,h});continue}if(!u&&!a.haut&&s>r.s-1.6&&s<te+.6&&portes.length>1)continue;const x1=cote(s,y-h/2),x2=cote(s,y+h/2);portes.push({x:xm,xm:(x1+x2)/2*.35+xm*.65,y,z:s-scg,w,h,inc:atan2(x1-x2,h),haut:!!u})}
+  for(const[s,y,w,h,u]of portesDe(a)){const xm=cote(s,y);if(w<.8){ailes.push({x:xm,y,z:s-scg,w,h});continue}if(!u&&!a.haut&&s>r.s-1.6&&s<te+.6&&portes.length){ailes.unshift({x:xm,y,z:s-scg,w,h});continue}const x1=cote(s,y-h/2),x2=cote(s,y+h/2);portes.push({x:xm,xm:(x1+x2)/2*.35+xm*.65,y,z:s-scg,w,h,inc:atan2(x1-x2,h),haut:!!u})}
   const yb=a.w*.5+1.7,b=au(st,yb);for(const p of ailes)p.bf=[yb,b.z+.05*b.c*.2,b.s+b.c*.97-scg];
   return{portes,ailes,surAile:(u,v)=>{const y=lerp(a.w*.55,P.b*.9,u),o=au(st,y);return[y,o.z+.055*o.c,o.s+o.c*v-scg]}}}
 // volumes pour marcher autour de l'avion : fuselage [haut, bas, demi-largeur] et dessus de l'aile, à l'abscisse z du repère de l'avion
