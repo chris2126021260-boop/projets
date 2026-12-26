@@ -24,6 +24,9 @@ essai() {
 }
 essai cdg '{"ap":"LFPG","dep":"finale","av":"a388","cie":"Air France","q":1,"vue":"poursuite"}'; A=$?
 essai reunion '{"ap":"FMEE","dep":"piste","av":"b789","cie":"Air Austral","q":0,"vue":"cockpit"}'; B=$?
+# balade : une rue, puis l'intérieur d'un terminal
+essai rue '{"q":1,"h":14,"bal_":[48.0772,7.3577,"Colmar"]}'; V=$?
+essai terminal '{"q":1,"h":14,"ap":"FMEE","bal_":[0,0,"",false,"FMEE"]}'; W=$?
 # mode télé : l'application sert le jeu, l'essai joue le rôle du téléphone
 tele() { # nom, réglage de lancement
   adb shell am force-stop $P; adb logcat -c
@@ -80,4 +83,4 @@ for f in sorted(glob.glob("captures/tele-*.png") + glob.glob("captures/projecteu
     print("IMAGE", f, base64.b64encode(b.getvalue()).decode())
 PY
 [ -n "$GITHUB_ACTIONS" ] && echo "::notice title=Memoire Android::$(tr '\n' ';' < captures/memoire.txt | tr -s ' ')"
-exit $((A + B + C + D + F))
+exit $((A + B + V + W + C + D + F))
