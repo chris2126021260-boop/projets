@@ -19,7 +19,7 @@ Télécharge `plein-ciel.apk` (environ 1 Go) dans la [page des versions](https:/
 cd simu-avion/outils
 pip install -r requirements.txt
 python monde.py && python grands.py   # relief et images du monde, environ 1 Go, plusieurs heures
-python paquets.py ../jeu/donnees/paquets   # facultatif : regroupe les données pour un hébergement en ligne
+python paquets.py ../jeu/donnees/paquets   # facultatif : version en ligne allégée
 cd ../jeu && python -m http.server
 ```
 
@@ -39,7 +39,6 @@ Puis ouvre `http://localhost:8000`.
 | FREIN, PARC | B, Espace | Freins, frein de parc |
 | Pilote auto | Z, T, I, N | Pilote auto, automanette, approche, navigation |
 | Vue, glisser, pincer | C | Changer de vue, regarder autour, zoomer |
-
 | Recentrer, ou deux touches rapides | | Remettre la caméra derrière l'avion |
 | ÉVACUER L'AVION | | Évacuation, à l'arrêt au sol ou après un amerrissage |
 
