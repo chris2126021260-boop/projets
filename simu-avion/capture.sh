@@ -23,16 +23,36 @@ essai() {
 essai cdg '{"ap":"LFPG","dep":"finale","av":"a388","cie":"Air France","q":1,"vue":"poursuite"}'; A=$?
 essai reunion '{"ap":"FMEE","dep":"piste","av":"b789","cie":"Air Austral","q":0,"vue":"cockpit"}'; B=$?
 # mode télé : l'application sert le jeu, l'essai joue le rôle du téléphone
-tele() {
+tele() { # nom, réglage de lancement
   adb shell am force-stop $P; adb logcat -c
-  adb shell am start -W -n $P/.MainActivity --ez tele true
+  adb shell am start -W -n $P/.MainActivity --ez $2 true
   for i in $(seq 20); do sleep 2; Q=$(adb logcat -d -s PleinCiel | grep -o "serveur local, port [0-9]*" | grep -o "[0-9]*$" | tail -1); [ -n "$Q" ] && break; done
   [ -n "$Q" ] || { adb logcat -d -s PleinCiel AndroidRuntime | tail -30; return 1; }
-  sleep 15; adb exec-out screencap -p > captures/tele-qr.png
-  adb forward tcp:18080 tcp:$Q && timeout 330 python3 outils/essai-tele.py 18080 "adb exec-out screencap -p > captures/tele-vol.png"; local r=$?
+  sleep 15; adb exec-out screencap -p > "captures/$1-debut.png"
+  adb forward tcp:18080 tcp:$Q && timeout 330 python3 outils/essai-tele.py 18080 "adb exec-out screencap -p > captures/$1-vol.png"; local r=$?
   adb logcat -d -s PleinCiel | tail -15; return $r
 }
-essaiTele() { tele || { adb shell dumpsys activity exit-info $P | grep -q "FontsProvider in dying proc" && echo "::warning::télé : services Google redémarrés, essai refait" && sleep 20 && tele; }; }
-essaiTele; C=$?
+essaiTele() { tele "$@" || { adb shell dumpsys activity exit-info $P | grep -q "FontsProvider in dying proc" && echo "::warning::télé : services Google redémarrés, essai refait" && sleep 20 && tele "$@"; }; }
+essaiTele tele tele; C=$?
+# écran relié au téléphone, simulé par Android : le jeu doit s'y ouvrir tout seul
+relie() { adb logcat -d -s PleinCiel | grep -c "jeu sur l'écran relié"; }
+adb shell settings put global overlay_display_devices 1280x720/213; sleep 3
+essaiTele projecteur projeter && [ "$(relie)" -ge 1 ]; D=$?
+# l'écran se coupe puis revient : la partie est gardée
+adb shell settings delete global overlay_display_devices; sleep 5; adb exec-out screencap -p > captures/projecteur-coupe.png
+adb shell settings put global overlay_display_devices 1280x720/213; sleep 6; adb exec-out screencap -p > captures/projecteur-retour.png
+[ "$(relie)" -ge 2 ] || { echo "écran non repris"; D=1; }
+adb logcat -d -s PleinCiel AndroidRuntime | tail -8; adb shell dumpsys meminfo $P | grep -E "TOTAL PSS"
+# petites images dans le journal, pour vérifier d'un coup d'œil
+pip install -q --break-system-packages pillow 2>/dev/null; python3 - <<'PY'
+import base64, glob, io
+from PIL import Image
+for f in sorted(glob.glob("captures/tele-*.png") + glob.glob("captures/projecteur-*.png")):
+    i = Image.open(f).convert("RGB")
+    i.thumbnail((720, 720))
+    b = io.BytesIO()
+    i.save(b, "JPEG", quality=60)
+    print("IMAGE", f, base64.b64encode(b.getvalue()).decode())
+PY
 [ -n "$GITHUB_ACTIONS" ] && echo "::notice title=Memoire Android::$(tr '\n' ';' < captures/memoire.txt | tr -s ' ')"
-exit $((A + B + C))
+exit $((A + B + C + D))

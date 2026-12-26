@@ -1,13 +1,20 @@
 package fr.pleinciel.app;
 
 import android.app.Activity;
+import android.app.Presentation;
 import android.app.UiModeManager;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.content.pm.ApplicationInfo;
+import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.util.Log;
+import android.view.Display;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
@@ -24,20 +31,59 @@ import java.io.IOException;
 /**
  * Affiche le jeu, servi depuis les fichiers de l'application, sans Internet.
  * Sur une télé, ou avec « Jouer sur la télé », un petit serveur local relie la télé et le téléphone par le Wi-Fi de la maison.
+ * Avec un vidéoprojecteur relié (Miracast ou câble HDMI), le téléphone calcule le jeu, l'affiche là-bas sans les touches, et garde les touches.
  */
 public class MainActivity extends Activity {
     private static final String HOTE = "appassets.androidplatform.net";
     private static final String ICI = "127.0.0.1";
     private WebView web;
     private Serveur serveur;
+    /** Le jeu affiché sur un écran relié au téléphone ; gardé si l'écran se coupe, pour reprendre où on en était. */
+    private WebView dehors;
+    private Presentation ecran;
+    private DisplayManager ecrans;
+    private boolean partage;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        web = new WebView(this);
-        web.setBackgroundColor(0xFF0B1118);
-        WebSettings s = web.getSettings();
+        ecrans = (DisplayManager) getSystemService(DISPLAY_SERVICE);
+        ecrans.registerDisplayListener(new DisplayManager.DisplayListener() {
+            @Override
+            public void onDisplayAdded(int id) {
+                projeter();
+            }
+
+            @Override
+            public void onDisplayRemoved(int id) {
+            }
+
+            @Override
+            public void onDisplayChanged(int id) {
+                projeter();
+            }
+        }, null);
+        web = vue();
+        setContentView(web);
+        plein();
+        UiModeManager ui = (UiModeManager) getSystemService(UI_MODE_SERVICE);
+        if (ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION || getPackageManager().hasSystemFeature("android.software.leanback") || getIntent().getBooleanExtra("tele", false)) {
+            relier(false, "/?tele=1");
+            return;
+        }
+        if (getIntent().getBooleanExtra("projeter", false)) {
+            relier(true, "/m");
+            return;
+        }
+        String essai = getIntent().getStringExtra("essai");
+        web.loadUrl("https://" + HOTE + "/index.html" + (essai == null ? "" : "?essai=" + Uri.encode(essai)));
+    }
+
+    private WebView vue() {
+        WebView w = new WebView(this);
+        w.setBackgroundColor(0xFF0B1118);
+        WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
@@ -46,7 +92,7 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
         s.setUserAgentString(s.getUserAgentString() + " PleinCiel");
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
-        web.setWebViewClient(new WebViewClient() {
+        w.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {
                 return ICI.equals(q.getUrl().getHost()) && serveur != null ? null : servir(q.getUrl());
@@ -64,25 +110,27 @@ public class MainActivity extends Activity {
                     web.loadUrl("https://" + HOTE + "/index.html");
                     return true;
                 }
+                if (ICI.equals(h) && "/ecran".equals(p)) {
+                    for (String r : new String[]{Settings.ACTION_CAST_SETTINGS, Settings.ACTION_SETTINGS})
+                        try {
+                            startActivity(new Intent(r));
+                            break;
+                        } catch (ActivityNotFoundException e) {
+                            Log.i("PleinCiel", "réglage absent : " + r);
+                        }
+                    return true;
+                }
                 return !HOTE.equals(h) && !ICI.equals(h);
             }
         });
-        web.setWebChromeClient(new WebChromeClient() {
+        w.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onConsoleMessage(ConsoleMessage m) {
                 Log.i("PleinCiel", m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
                 return true;
             }
         });
-        setContentView(web);
-        plein();
-        UiModeManager ui = (UiModeManager) getSystemService(UI_MODE_SERVICE);
-        if (ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION || getPackageManager().hasSystemFeature("android.software.leanback") || getIntent().getBooleanExtra("tele", false)) {
-            relier(false, "/?tele=1");
-            return;
-        }
-        String essai = getIntent().getStringExtra("essai");
-        web.loadUrl("https://" + HOTE + "/index.html" + (essai == null ? "" : "?essai=" + Uri.encode(essai)));
+        return w;
     }
 
     /** Démarre le serveur local puis ouvre la page. partage : la télé ouvrira le jeu dans son navigateur. */
@@ -97,8 +145,10 @@ public class MainActivity extends Activity {
                         return;
                     }
                     serveur = s;
+                    this.partage = partage;
                     Log.i("PleinCiel", "serveur local, port " + s.port());
                     web.loadUrl("http://" + ICI + ":" + s.port() + page);
+                    projeter();
                 });
             } catch (IOException e) {
                 Log.e("PleinCiel", "serveur local", e);
@@ -107,8 +157,51 @@ public class MainActivity extends Activity {
     }
 
     private void couper() {
+        if (ecran != null) ecran.dismiss();
+        if (dehors != null) dehors.destroy();
+        dehors = null;
         if (serveur != null) serveur.fermer();
         serveur = null;
+    }
+
+    /** Un vidéoprojecteur ou une télé est relié au téléphone : le jeu s'y affiche, le téléphone garde les touches. */
+    private void projeter() {
+        if (serveur == null || !partage || ecran != null || isDestroyed()) return;
+        Display[] l = ecrans.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
+        if (l.length == 0) return;
+        boolean neuf = dehors == null;
+        if (neuf) dehors = vue();
+        Presentation p = new Presentation(this, l[0]);
+        p.getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+        p.setContentView(dehors);
+        p.setOnDismissListener(d -> {
+            ecran = null;
+            if (dehors == null) return;
+            if (dehors.getParent() != null) ((ViewGroup) dehors.getParent()).removeView(dehors);
+            pause(dehors);
+            web.evaluateJavascript("window.simuEcran && window.simuEcran(false)", null);
+            projeter();
+        });
+        try {
+            p.show();
+        } catch (WindowManager.InvalidDisplayException e) { // l'écran vient de partir
+            ((ViewGroup) dehors.getParent()).removeView(dehors);
+            if (neuf) {
+                dehors.destroy();
+                dehors = null;
+            }
+            return;
+        }
+        ecran = p;
+        Log.i("PleinCiel", "jeu sur l'écran relié : " + l[0].getName());
+        dehors.onResume();
+        if (neuf) dehors.loadUrl("http://" + ICI + ":" + serveur.port() + "/?tele=1");
+        web.evaluateJavascript("window.simuEcran && window.simuEcran(true)", null);
+    }
+
+    private static void pause(WebView w) {
+        w.evaluateJavascript("window.simuPause && window.simuPause()", null);
+        w.onPause();
     }
 
     @Override
@@ -166,8 +259,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
-        web.evaluateJavascript("window.simuPause && window.simuPause()", null);
-        web.onPause();
+        pause(web);
+        if (dehors != null) pause(dehors);
         super.onPause();
     }
 
@@ -175,5 +268,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        if (dehors != null && ecran != null) dehors.onResume();
+        projeter();
     }
 }
