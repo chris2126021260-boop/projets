@@ -50,7 +50,7 @@ export class Alertes{
     if(v.env.cisaillement>.5&&ra<1300&&ra>50&&!v.sol){L.push(['WINDSHEAR','r']);this.dire('windshear',15,0)}
     // configuration de décollage, train non sorti
     const cfg=v.sol&&!v.revOn&&v.gazCmd>.6&&v.vsol<41&&this.maxRa<50?(v.volets<.02&&v.crans.length>1?'CONFIG FLAPS':v.parc?'CONFIG PARK BRK':v.spoil>.1?'CONFIG SPD BRK':0):0;if(T('cfg',!!cfg,.4))L.push([cfg,'r']);
-    if(T('train',!v.sol&&!this.dec&&ra<750&&v.train<.03&&!v.trainCmd&&volA,1))L.push(['GEAR NOT DOWN','r']);
+    if(T('train',!v.sol&&!this.dec&&!v.ils?.eau&&ra<750&&v.train<.03&&!v.trainCmd&&volA,1))L.push(['GEAR NOT DOWN','r']);
     for(let i=0;i<v.a.ne;i++)if(v.panne[i]){const feu=v.panne[i]===2;L.push([(feu?'ENG FIRE ':'ENG FAIL ')+(i+1),feu?'r':'a']);if(!this.pn[i]){this.pn[i]=1;if(!feu)this.coup++}}
     if(v.carb<v.carbMax*.03){L.push(['FUEL LOW','a']);if(!this.fl){this.fl=1;this.coup++}}
     for(const k in this.coupe)if(!L.some(m=>m[0]===k))delete this.coupe[k];

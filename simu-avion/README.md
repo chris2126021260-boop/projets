@@ -7,7 +7,7 @@ Simulateur de vol pour téléphone Android, jouable aussi dans un navigateur. Il
 - 1 252 compagnies, avec leurs noms et leurs couleurs. Les dessins de dérive sont originaux ; ce ne sont pas les logos officiels.
 - Voix du poste de pilotage : STALL, SINK RATE, PULL UP, TOO LOW GEAR, MINIMUMS, 100, 50, RETARD…
 - Écrans PFD, ND, moteurs et systèmes, dans le style Airbus ou Boeing.
-- Train, volets, aérofreins, inverseurs, ILS, pilote automatique, atterrissage automatique, pannes, météo, nuit, atterrissage dans un champ et évacuation.
+- Train, volets, aérofreins, inverseurs, ILS, pilote automatique, atterrissage automatique, pannes, météo, nuit, atterrissage d'urgence au plus près (eau, champ ou piste), évacuation, et un personnage à contrôler à pied.
 
 ## Installer sur Android
 
@@ -46,9 +46,15 @@ Pose le pouce sur le joystick : son socle reste en place tant que le doigt est d
 
 **Premier atterrissage :** choisis « En approche, 25 km », puis « Voler ». Le pilote automatique capte la piste et se pose ; sors les volets et le train en chemin. Pour te poser toi-même, choisis « En finale ».
 
-## Panne moteur et atterrissage dans un champ
+## Atterrissage d'urgence au plus près
 
-Choisis une panne dans « Conditions », ou coupe un moteur dans le menu pause. Un bouton rouge propose alors de se poser dans un champ : le jeu cherche un terrain plat sans maison, arbre ni eau, le marque en orange et guide l'avion comme vers une piste. Le pilote automatique sait s'y poser. Le même bouton est dans le menu pause, sans panne. Si le contact est trop fort, le train casse et l'avion glisse sur le ventre.
+Choisis une panne dans « Conditions », ou coupe un moteur dans le menu pause. Dès qu'il y a un problème en vol (panne, feu, carburant presque vide), le jeu cherche dans toutes les directions l'endroit le plus proche : l'eau, un champ plat sans maison ni arbre, ou une piste. Il le marque en orange. « Y aller » confie l'avion au pilote automatique, qui règle aussi les volets et le train ; « Autre endroit » passe au suivant. Cela marche aussi sans aucun moteur, en planant, et sans panne depuis le menu pause.
+
+L'avion flotte et glisse sur l'eau : pose-le train rentré, doucement et bien à plat. S'il touche trop fort, c'est l'accident. Sur la terre, si le contact est trop fort, le train casse et l'avion glisse sur le ventre.
+
+## À pied
+
+Une fois l'avion arrêté, « Sortir à pied » fait descendre le commandant de bord : par un escalier après un atterrissage normal, par un toboggan ou un radeau après une urgence. Joystick gauche pour marcher (à fond pour courir), un doigt ailleurs pour regarder, « Sauter » ; au clavier, flèches ou ZQSD, Maj, Espace, E pour remonter à bord. Il nage dans l'eau, peut monter sur l'aile et éclaire devant lui la nuit. Près de l'escalier, « Remonter à bord » permet de repartir.
 
 ## Évacuation
 

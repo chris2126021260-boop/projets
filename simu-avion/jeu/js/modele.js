@@ -106,6 +106,8 @@ export function sorties(a){const f=forme(a),P=planform(a),scg=f.scg,st=P.st,cote
   for(const[s,y,w,h,u]of portesDe(a)){const xm=cote(s,y);if(w<.8){ailes.push({x:xm,y,z:s-scg,w,h});continue}if(!u&&!a.haut&&s>r.s-1.6&&s<te+.6&&portes.length>1)continue;const x1=cote(s,y-h/2),x2=cote(s,y+h/2);portes.push({x:xm,xm:(x1+x2)/2*.35+xm*.65,y,z:s-scg,w,h,inc:atan2(x1-x2,h),haut:!!u})}
   const yb=a.w*.5+1.7,b=au(st,yb);for(const p of ailes)p.bf=[yb,b.z+.05*b.c*.2,b.s+b.c*.97-scg];
   return{portes,ailes,surAile:(u,v)=>{const y=lerp(a.w*.55,P.b*.9,u),o=au(st,y);return[y,o.z+.055*o.c,o.s+o.c*v-scg]}}}
+// volumes pour marcher autour de l'avion : fuselage [haut, bas, demi-largeur] et dessus de l'aile, à l'abscisse z du repère de l'avion
+export function volume(a){const f=forme(a),P=planform(a),sc=f.scg;return{coque:z=>{const s=z+sc;return s<.2||s>f.L?null:f.base(s)},aile:(x,z)=>{const y=abs(x);if(y<a.w*.4||y>P.b*.97)return null;const o=au(P.st,y),u=(z+sc-o.s)/o.c;return u<.01||u>.97?null:o.z+.055*o.c*min(1,u*7)*(u>.45?1-(u-.45)*1.5:1)}}}
 function peinture(a,f,liv,Q){ // texture du fuselage : u = s/L, v = angle (0 haut → droite → bas → gauche → 1 haut)
   const W=Q>1?4096:2048,Hh=Q>1?1024:512,[c,x]=toile(W,Hh),[ce,xe]=toile(W/2,Hh/2),L=f.L,px=W/L,C=liv; xe.fillStyle='#000';xe.fillRect(0,0,W,Hh);
   // angle correspondant à une hauteur y sur le flanc droit, à la station s
