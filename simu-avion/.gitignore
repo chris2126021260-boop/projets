@@ -4,5 +4,6 @@ outils/.portes.json
 jeu/donnees/monde/
 jeu/donnees/grands/
 jeu/donnees/paquets/
+jeu/donnees/villes/
 captures/
 *.apk
