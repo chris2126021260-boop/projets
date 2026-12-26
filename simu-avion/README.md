@@ -1,0 +1,62 @@
+# Plein Ciel
+
+Simulateur de vol pour téléphone Android, jouable aussi dans un navigateur. Il marche sans connexion.
+
+- 85 avions : toutes les familles d'avions de transport Airbus (A220 à A400M, A380 et Beluga compris) et Boeing (377 à 787, 747, 777X, C-17 et B-52).
+- 30 084 aéroports et 35 466 pistes, avec relief et images satellite du monde entier. Dix ont plus de détail : Paris-CDG, Nice, Toulouse, Innsbruck, Londres-Heathrow, New York-JFK, Seattle, Dubaï, Hong Kong et Saint-Martin.
+- 1 252 compagnies, avec leurs noms et leurs couleurs. Les dessins de dérive sont originaux ; ce ne sont pas les logos officiels.
+- Voix du poste de pilotage : STALL, SINK RATE, PULL UP, TOO LOW GEAR, MINIMUMS, 100, 50, RETARD…
+- Écrans PFD, ND, moteurs et systèmes, dans le style Airbus ou Boeing.
+- Train, volets, aérofreins, inverseurs, ILS, pilote automatique, atterrissage automatique, pannes, météo, nuit, et une note à chaque atterrissage.
+
+## Installer sur Android
+
+Télécharge `plein-ciel.apk` (environ 1 Go) dans la [page des versions](https://github.com/chris2126021260-boop/projets/releases/tag/plein-ciel), ouvre-le et accepte l'installation. Il faut Android 8.1 ou plus récent.
+
+## Jouer dans un navigateur
+
+```sh
+cd simu-avion/outils
+pip install -r requirements.txt
+python monde.py && python grands.py   # relief et images du monde, environ 1 Go, plusieurs heures
+cd ../jeu && python -m http.server
+```
+
+Puis ouvre `http://localhost:8000`.
+
+## Commandes
+
+| Au doigt | Au clavier | Effet |
+|---|---|---|
+| Rond à gauche | Flèches | Manche : vers le bas pour cabrer |
+| Barre sous le rond | Q, E | Palonnier |
+| Manette à droite | Page haut, Page bas | Gaz ; tout en bas, inverseurs (R au clavier) |
+| VOLET − et + | V, F | Volets |
+| TRAIN | G | Train d'atterrissage |
+| AÉROF. | / | Aérofreins : armer, puis sortir |
+| FREIN, PARC | B, Espace | Freins, frein de parc |
+| Pilote auto | Z, T, I, N | Pilote auto, automanette, approche, navigation |
+| Vue, glisser, pincer | C | Changer de vue, regarder autour, zoomer |
+
+**Premier atterrissage :** choisis « En approche, 25 km », puis « Voler ». Le pilote automatique capte la piste et se pose ; sors les volets et le train en chemin. Pour te poser toi-même, choisis « En finale ».
+
+## Limites
+
+- Les chasseurs, les hélicoptères et les avions Boeing d'avant 1947 n'y sont pas.
+- Les vieux avions ont un cockpit à écrans, alors que les vrais avaient des cadrans.
+- Loin des grands aéroports, les villes sont inventées à partir de la carte d'occupation du sol.
+- Les performances sont calculées à partir des dimensions publiques. Ce n'est pas un outil d'entraînement ni de navigation.
+
+## Sources et licences
+
+Code sous licence MIT. Données et composants :
+
+- Images et occupation du sol : ESA WorldCover 2021, CC BY 4.0, contient des données Copernicus Sentinel modifiées.
+- Relief : [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen ; SRTM, GMTED2010, ETOPO1 et autres).
+- Aéroports et pistes : [OurAirports](https://ourairports.com/data/), domaine public.
+- Voies de circulation et bâtiments : © les contributeurs d'OpenStreetMap et Overture Maps Foundation, ODbL.
+- Compagnies : [OpenFlights](https://openflights.org/data), ODbL.
+- Voix : modèle [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), Apache 2.0.
+- Rendu : [three.js](https://threejs.org), MIT.
+
+Projet amateur, sans lien avec Airbus, Boeing ni les compagnies citées. Les marques appartiennent à leurs propriétaires.

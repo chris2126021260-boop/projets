@@ -21,7 +21,7 @@ export class Alertes{
     // mode 3 : perte d'altitude après décollage
     if(v.sol){this.maxAlt=v.pos[1];this.dec=true;if(v.vsol<20){this.dit={}}}else{this.maxAlt=max(this.maxAlt,v.pos[1]);this.maxRa=max(this.maxRa,ra);if(ra>1500)this.dec=false;if(this.dec&&ra>50&&!atterro&&(this.maxAlt-v.pos[1])/FT>10+ra*.09){L.push(["DON'T SINK",'a']);this.dire('dontsink',3.5,2)}}
     // mode 4 : configuration
-    if(!v.sol&&!this.dec&&!gp&&ra>30&&fpm<-100){if(ra<500&&v.train<.95&&ias<190){L.push(['TOO LOW GEAR','r']);this.dire('toolowgear',3,1)}else if(ra<245&&v.volets<.6&&ias<170){L.push(['TOO LOW FLAPS','a']);this.dire('toolowflaps',3,1)}else if(ra<700&&ias>=190&&(v.train<.95||v.volets<.3)){L.push(['TOO LOW TERRAIN','r']);this.dire('toolowterrain',3,1)}}
+    if(!v.sol&&!this.dec&&!gp&&ra>30&&fpm<-100){if(ra<500&&v.train<.95&&ias<190){L.push(['TOO LOW GEAR','r']);this.dire('toolowgear',3,1)}else if(ra<245&&v.volets<.6&&ias<190){L.push(['TOO LOW FLAPS','a']);this.dire('toolowflaps',3,1)}else if(ra<700&&ias>=190&&(v.train<.95||v.volets<.3)){L.push(['TOO LOW TERRAIN','r']);this.dire('toolowterrain',3,1)}}
     // mode 5 : sous le plan de descente
     const E=v.E;if(E&&!v.sol&&ra<1000&&ra>30&&E.d>300&&E.d<20000&&abs(E.loc)<3&&abs(d180(v.cap-v.ils.cap))<45&&v.train>.9&&E.gs<-.5){L.push(['GLIDE SLOPE','a']);this.dire('glideslope',3.5,3)}
     // inclinaison
@@ -41,5 +41,5 @@ export class Alertes{
     for(let i=0;i<v.a.ne;i++)if(v.panne[i]){L.push([(v.panne[i]===2?'ENG FIRE ':'ENG FAIL ')+(i+1),'r']);if(!this.dit['p'+i]){this.dit['p'+i]=1;this.dire(v.panne[i]===2?'engfire':'engfail',1,1)}}
     if(v.carb<v.carbMax*.03)L.push(['FUEL LOW','r']);
     this.mode=L; }
-  presAero(){const v=this.v,p=v.env.piste?.(v.pos[0],v.pos[2]);return p&&v.train>.5&&v.ra<900}
+  presAero(){const v=this.v,p=v.env.piste?.(v.pos[0],v.pos[2]);return p&&v.ra<900}
 }

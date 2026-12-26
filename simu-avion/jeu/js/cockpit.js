@@ -15,7 +15,7 @@ export function cockpit(a,ec){
   // casquette
   const lg=min(a.w*.60,2.5);{const s=new T.Shape();s.moveTo(-lg/2,0);s.quadraticCurveTo(-lg/2,.30,-lg*.36,.36);s.lineTo(lg*.36,.36);s.quadraticCurveTo(lg/2,.30,lg/2,0);const e=new T.ExtrudeGeometry(s,{depth:.035,bevelEnabled:true,bevelSize:.012,bevelThickness:.012,bevelSegments:2});e.rotateX(-PI/2);add(e,noir,cx,-.205,-.70)}
   // planche de bord
-  const pl=new T.Group();pl.position.set(cx,-.415,-.80);pl.rotation.x=-.20;g.add(pl);box(lg*1.25,.62,.05,pan,0,-.04,-.03,pl);
+  const pl=new T.Group();pl.position.set(cx,-.437,-.80);pl.rotation.x=-.20;g.add(pl);box(lg*1.25,.62,.05,pan,0,-.04,-.03,pl);
   const tex={};for(const k in ec.c){const t=new T.CanvasTexture(ec.c[k]);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;tex[k]=t}
   const ecran=(k,x,y,t)=>{box(t+.026,t+.026,.02,noir,x,y,0,pl);const e=new T.PlaneGeometry(t,t),m=new T.MeshBasicMaterial({map:tex[k],toneMapped:false});j.push(m);const o=add(e,m,x,y,.0115,pl);o.castShadow=o.receiveShadow=false;for(let i=0;i<5;i++)box(.012,.008,.008,gris,x-t*.36+i*t*.18,y-t/2-.007,.012,pl)};
   const t=.245,d0=cx;ecran('pfd',-d0-.128,.05,t);ecran('nd',-d0+.143,.05,t);ecran('pfd',d0+.128,.05,t);ecran('nd',d0-.143,.05,t);ecran('mot',0,.115,.20);ecran('sys',0,-.115,.20);
