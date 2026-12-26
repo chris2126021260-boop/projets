@@ -58,7 +58,7 @@ export class Alertes{
     // altitude choisie : l'accord sonne quand on l'approche ou qu'on la quitte, jamais en approche ni train sorti
     const ea=abs(P.alt-v.pos[1])/FT;if(P.altV&&!v.sol&&!v.trainCmd&&!P.gs&&!P.app){if(this.pAlt===P.alt){if(ea<200)this.cap_=1;if(!P.on&&this.ea>=750&&ea<750||this.cap_&&this.ea<=200&&ea>200){this.accord++;if(ea>200)this.cap_=0}}else this.cap_=0;this.pAlt=P.alt;this.ea=ea}
     // annonces d'altitude en descente (celles du réglage d'usine, plus « one hundred »)
-    if(!v.sol&&fpm<-60&&this.maxRa>300){const n=A?[2500,1000,400,100,50,40,30,20,10,5]:[2500,1000,500,100,50,40,30,20,10],auto=P.on&&P.gs,lent=v.gaz>.03;
+    if(!v.sol&&fpm<-60&&this.maxRa>300){const n=A?[2500,1000,400,100,50,40,30,20,10,5]:[2500,1000,500,100,50,40,30,20,10],auto=P.on&&P.gs||v.aid?.m==='atter',lent=v.gaz>.03;
       for(const h of n)if(pres>h&&ra<=h&&!(gp&&h>50)){if(A&&h<20&&lent&&!auto)continue;this.dire(''+h,1,h<=50?1:3);if(A&&(auto?h===10:h===20)){this.dire('retard',.5,1);this.tr=v.t}}
       const dh=this.decision;if(axe||P.app){if(pres>dh+100&&ra<=dh+100)this.dire(A?'hundredabove':'approachingmin',3,2);if(pres>dh&&ra<=dh)this.dire(A?'minimum':'minimums',3,2)}
       if(A&&lent&&ra<(auto?10:20)&&ra>1&&v.t-(this.tr??0)>1.3){this.tr=v.t;this.dire('retard',1.1,1)}}

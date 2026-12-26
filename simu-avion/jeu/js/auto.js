@@ -11,7 +11,8 @@ const haut=(h,x,z,X,Z)=>{const n=Math.ceil(hypot(X-x,Z-z)/500)+1;let m=-1e9;for(
 function aller(p,c,q,R){const dx=q[0]-p[0],dz=q[1]-p[1],D=hypot(dx,dz),k=versCap(dx,dz),t=d180(k-c),s=t<0?-1:1;if(abs(t)>4&&hypot(q[0]-p[0]-cos(c*rad)*s*R,q[1]-p[1]-sin(c*rad)*s*R)<R*1.05)return null;return{D:D+R*rad*abs(t)*.8,k}}
 /* L : pistes possibles {x,z,u,w,cap,alt,L,pente,...,bonus}. Rend la meilleure avec son chemin :
    via, points de passage jusqu'à l'axe ; hc, hauteur de croisière du chemin. */
-export function planPiste(v,L,h,vent=[0,0]){const p=v.pos,G=v.a.gh,V=max(v.vsol,v.vitesses().vapp*1.25),R=V*V/(9.8*.38),rt=v.vsol>30?v.route:v.cap;let m=null;
+// Vt : vitesse prévue pendant le tour, si elle est plus basse que la vitesse actuelle
+export function planPiste(v,L,h,vent=[0,0],Vt=0){const p=v.pos,G=v.a.gh,V=Vt||max(v.vsol,v.vitesses().vapp*1.25),R=V*V/(9.8*.38),rt=v.vsol>30?v.route:v.cap;let m=null;
   for(const b of L){const tp=tan(b.pente*rad),dx=p[0]-b.x,dz=p[2]-b.z,d=-(dx*b.u+dz*b.w),lat=dx*-b.w+dz*b.u,H=p[1]-G-b.alt,ec=b.bonus-min(0,vent[0]*-b.u+vent[1]*-b.w)*2500;
     const gl=s=>b.alt+(s+300)*tp,libre=D=>{for(let s=1500;s<=D;s+=400)if(h(b.x-b.u*s,b.z-b.w*s)+45>gl(s))return false;return true};
     // déjà dans l'axe, assez loin et pas trop haut
@@ -48,3 +49,42 @@ function suivreChemin(v){const P=v.pa,c=v.ils,E=v.E,C=c.ch,n=C.length,V=max(v.vs
   // trop haut ou trop vite : aérofreins, et train sorti tôt
   if(v.ra>60&&v.ias>vls*1.1&&v.gazCmd<.12&&r<16000&&(vite>(c.sq?3:8)||!P.gs&&ex>45)){c.sp=c.sq=1;v.spoilCmd=1;if(!v.casse&&r<14000)v.trainCmd=1}else c.sq=0;
   if(!v.casse&&r<16000&&v.ra<340&&v.ias<235*KT)v.trainCmd=1}
+/* ---------- vol assisté : le joueur tient les joysticks, l'avion règle seul les gaz, le train, les volets, les aérofreins et les freins ----------
+   v.aid.m : deco (volets, gaz, montée), vol (volets rentrés, vitesse tenue), atter (approche, arrondi, freinage), remise (gaz remis, on remonte).
+   A.plan() : choisit une piste et règle v.ils ; A.dit(texte, secondes). */
+export function assister(v,dt,A){const a=v.aid,P=v.pa,n=v.crans.length-1,V=v.vitesses(),c=v.ils,E=v.E,une=(k,s,d)=>{if(!a[k]){a[k]=1;A.dit(s,d)}},pret=()=>abs(v.crans[v.cran].v-v.volets)<.02;
+  const serre=()=>{const x=v.crans[v.cran].vfe*KT;if(v.cran&&v.ias>x-3*KT&&pret())v.cran--};
+  if(a.m==='deco'){v.revOn=false;v.spoilCmd=0;v.arme=false;if(!P.on)P.thr=false;
+    if(!a.p){a.p=1;v.coupe=false;v.gazCmd=0;v.parc=true;v.cran=min(2,n)}
+    if(a.p===1){if(pret()&&v.spoil<.05){a.p=2;v.parc=false;A.dit('C’est parti ! Garde l’avion au milieu de la piste.',5)}return}
+    if(v.sol){if(v.frein&&!v.volé){v.aid=null;v.gazCmd=0;v.rto=true;return A.dit('Décollage arrêté, freinage maximum')}v.gazCmd=min(1,v.gazCmd+dt*.4);if(v.ias>V.vr)une('t','Tire doucement vers toi pour décoller !',4);return}
+    v.gazCmd=1;if(v.ra>12&&v.vz>1&&!v.casse)v.trainCmd=0;
+    if(v.ra>300||v.ra>60&&v.ias>max(V.v2+30*KT,v.crans[v.cran].vfe*KT-10*KT)){a.m='vol';A.dit('Bien joué ! Monte tranquillement, je rentre les volets.',5)}return}
+  if(a.m==='vol'){if(v.sol){a.m='atter';return}if(!v.casse&&v.ra>40&&v.vz>-3)v.trainCmd=0;v.revOn=false;
+    if(v.cran){P.vit=min(V.vert,v.crans[v.cran].vfe*KT-8*KT);serre();if(pret()&&v.ias>min(v.vs(v.crans[v.cran-1].v)*1.3,max(P.vit-6*KT,v.vs(v.crans[v.cran-1].v)*1.16)))v.cran--}
+    else if(!P.on)P.vit=max(V.vert,min((v.pos[1]<3050?250:300)*KT,V.vmo*.85,v.a.md*.93*v.ias/max(v.mach,.05)));
+    P.thr=true;if(!P.on)v.spoilCmd=v.ias>P.vit+15*KT&&v.gazCmd<.05?.6:0;return}
+  if(P.on)return; // le pilote auto tient l'avion : l'aide reprend quand le joueur reprend la main
+  if(a.m==='remise'){P.thr=false;v.gazCmd=1;v.revOn=false;v.spoilCmd=0;v.arme=false;v.cran=min(v.cran,max(1,n-2));serre();if(v.sol&&v.solT>2&&v.ias<V.vr*.8){a.m='atter';return}if(v.vz>1&&!v.casse)v.trainCmd=0;if(v.ra>250&&!A.plan())a.m='vol';return}
+  // atterrissage
+  if(v.sol&&v.solT>.15){P.thr=false;v.gazCmd=0;v.autofrein=max(v.autofrein,2);v.spoilCmd=1;v.revOn=!v.a.prop&&v.vsol>32&&!v.casse&&!v.ventre;if(v.volé||v.vsol<3)une('s','Posé ! Je freine, reste au milieu de la piste.',4);if(v.vsol<3){v.parc=true;v.revOn=v.arme=false;v.spoilCmd=0;if(!v.flotte)v.cran=0;v.aid=null}return}
+  if(!c||!E){P.thr=true;if((a.x=(a.x||0)+dt)>3){a.x=0;if(!A.plan())a.m='vol'}return}
+  const urg=!c.aide;v.revOn=false;
+  if(!urg){if(c.via){const D=hypot(c.via[0]-v.pos[0],c.via[1]-v.pos[2]),der=!c.suite.length;let r=D,q=c.via;for(const s of c.suite){r+=hypot(s[0]-q[0],s[1]-q[1]);q=s}c.reste=13000+max(0,r-9000);
+      if(D<v.vsol*(der?14:9)||D<v.vsol*32&&D>(c.mieux||1e9)+60||der&&E.face&&abs(E.loc)<3&&E.d>4000){c.via=c.suite.shift()||null;c.mieux=0}
+      else if(D<(c.mieux||1e9))c.mieux=D;else if(D>c.mieux+3000&&A.plan())return}
+    else{const loin=E.d>0&&(!E.face||abs(E.loc)>60);a.l=loin?(a.l||0)+dt:0;if(a.l>6){a.l=0;if(A.plan())return}
+      // trop loin sur la piste, ou à côté tout près du seuil : on recommence
+      const r=E.d<-c.L*(v.ra>12?.3:.5)?'Piste dépassée':E.d<1300&&E.d>-c.L*.3&&v.ra>25&&abs(E.lat)>max(90,E.d*.16)?'Mal aligné':E.d<700&&E.d>-300&&v.ra>20&&(v.ias>V.vapp+30*KT||v.cran<n-1)?'Trop vite':'';if(r&&!v.plane){a.m='remise';a.f=0;return A.dit(r+' : je remets les gaz. Tire pour remonter !',6)}}}
+  if(!c.via||c.reste<20000){const t=v.trainCmd;v.prepare();if(t&&!c.eau&&!v.casse&&!v.plane)v.trainCmd=1}else if(v.cran){P.vit=min(max(P.vit,V.vls+5),v.crans[v.cran].vfe*KT-6*KT);if(pret()&&v.ias>v.vs(v.crans[v.cran-1].v)*1.32)v.cran--}
+  serre();const vite=v.ias-P.vit,haut=!c.via&&E.d>1500&&E.gs>.7;
+  if(!v.plane)v.spoilCmd=v.ra>60&&v.gazCmd<.1&&v.ias>V.vls*1.08&&(vite>(v.spoilCmd?3:10)||haut&&v.vz<-1)?.6:0;
+  const hf=8+max(0,-v.vz)*1.6;if(!a.f&&v.ra<hf&&E.d<1500)a.f=1;else if(a.f&&v.ra>hf+14&&v.vz>0)a.f=0;
+  if(a.f){P.thr=false;v.gazCmd=max(0,v.gazCmd-dt*.3);une('a','Tire doucement pour arrondir',3)}else P.thr=true}
+// vitesse du tour de piste assisté
+export const vTour=v=>{const V=v.vitesses();return max(V.vls+5,V.vapp*1.25)};
+// où viser pour suivre le chemin de l'atterrissage : point à quelques kilomètres devant, et écart de cap (degrés, à droite +)
+export function viser(v){const c=v.ils,E=v.E,p=v.pos;if(!c||!E)return null;const G=v.a.gh,tp=tan(c.pente*rad),u=sin(c.cap*rad),w=-cos(c.cap*rad),L=max(700,v.vsol*14);let x,z,y;
+  if(c.via){[x,z]=c.via;const D=hypot(x-p[0],z-p[2])||1,k=min(1,max(L,1500)/D);x=p[0]+(x-p[0])*k;z=p[2]+(z-p[2])*k;const h=c.hc||p[1],s=D*k*.09;y=max(p[1]-s,min(p[1]+s,h))}
+  else{let s=E.d-max(L,min(6000,abs(E.lat)*2.2));if(E.d>300)s=max(s,-300);x=c.x-u*s;z=c.z-w*s;y=min(c.alt+G+max(0,s+300)*tp,max(p[1],c.hc||0))}
+  return{x,y,z,e:d180(versCap(x-p[0],z-p[2])-(v.vsol>30?v.route:v.cap)),dy:y-p[1],D:hypot(x-p[0],z-p[2])}}

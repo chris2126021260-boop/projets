@@ -54,7 +54,8 @@ Si le téléphone se coupe, le jeu se met en pause et le QR code revient. Le cod
 | Vue, glisser, pincer | C | Changer de vue, regarder autour, zoomer |
 | Recentrer, ou deux touches rapides | | Remettre la caméra derrière l'avion |
 | Temps ×1 à ×80 | X | Accélérer le temps en vol |
-| DÉCOLLAGE AUTO, ATTERRISSAGE AUTO, SE GARER | H, J | Vol et roulage automatiques |
+| DÉCOLLAGE, ATTERRISSAGE auto, SE GARER | H, J | Vol et roulage automatiques |
+| DÉCOLLAGE, ATTERRISSAGE assisté | U | Tu pilotes, le jeu gère le reste |
 | ÉVACUER L'AVION | | Évacuation, à l'arrêt au sol ou après un amerrissage |
 
 Pose le pouce sur le joystick : son socle reste en place tant que le doigt est dedans, puis le suit au-delà. Partout ailleurs, le doigt tourne la caméra. La réponse des commandes (douce, normale, vive) se règle dans le menu pause. Le jeu s'affiche toujours en largeur. Un réglage permet de tout piloter avec un seul joystick. Les instruments complets sont dans la vue cockpit.
@@ -65,6 +66,7 @@ Pose le pouce sur le joystick : son socle reste en place tant que le doigt est d
 
 - **DÉCOLLAGE AUTO** (touche H) : volets, gaz, rotation, train et volets rentrés, puis montée. Depuis une porte, l'avion est d'abord amené au début de la piste. Le frein ou les gaz arrêtent le décollage.
 - **ATTERRISSAGE AUTO** (touche H) : choisit la piste, contourne le relief, sort volets et train, se pose et freine. Avec une destination choisie dans le menu pause, l'avion y va et s'y pose. S'il n'y a pas de piste accessible, il rejoint l'aéroport suivant.
+- **DÉCOLLAGE ASSISTÉ, ATTERRISSAGE ASSISTÉ** (touche U) : tu gardes les joysticks, le jeu règle les gaz, le train, les volets, les aérofreins, les inverseurs et les freins. À l'atterrissage, pilote vers le rond vert : il montre le chemin jusqu'à la piste. Si l'approche est ratée, le jeu remet les gaz et prépare un nouvel essai. ARRÊTER rend toutes les commandes.
 - **SE GARER** (touche J), après l'atterrissage : l'avion roule par les voies de circulation jusqu'à une porte. « Passer » l'y amène tout de suite.
 
 - **Temps ×1** (touche X), en vol : ×2, ×4, ×8, ×20, ×40 puis ×80. Le temps redevient normal tout seul près du sol, avant l'atterrissage, sur une alarme ou quand le pilote automatique est coupé. Le soleil suit l'heure du vol.
