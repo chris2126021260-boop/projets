@@ -10,7 +10,7 @@ vol() { # nom, réglages JSON
   sleep 14; adb exec-out screencap -p > "captures/$1.png"
   { echo "== $1"; adb shell dumpsys meminfo $P | grep -E "TOTAL PSS|TOTAL:|Graphics|Native Heap"; adb shell ps -A -o NAME,RSS | grep -iE "pleinciel|sandboxed"; for q in $(adb shell ps -A -o PID,NAME | grep -i sandboxed_process | awk '{print $1}'); do adb shell dumpsys meminfo $q | grep -E "TOTAL PSS"; done; } | tee -a captures/memoire.txt
   adb logcat -d -s PleinCiel | tail -40 | tee "captures/$1.txt"
-  grep -q "ESSAI en vol" "captures/$1.txt" || { echo "== $1 : pas de vol, journal des plantages"; adb logcat -d -b crash,main -t 4000 | grep -iE "FATAL|SIGSEGV|SIGABRT|lowmemorykiller|Render process|has died|Killing|backtrace|#0[0-9]" | tail -40; return 1; }
+  grep -q "ESSAI en vol" "captures/$1.txt" || { echo "== $1 : pas de vol, journal des plantages"; adb shell dumpsys activity exit-info $P | head -40; adb logcat -d -b system,events -t 6000 | grep -iE "pleinciel|webview" | grep -iE "kill|died|crash|anr|exit|force|package|finish|destroy" | tail -40; adb logcat -d -b crash,main -t 4000 | grep -iE "FATAL|SIGSEGV|SIGABRT|lowmemorykiller|Render process|has died|Killing|backtrace|#0[0-9]" | tail -40; return 1; }
 }
 vol cdg '{"ap":"LFPG","dep":"finale","av":"a388","cie":"Air France","q":1,"vue":"poursuite"}'; A=$?
 vol reunion '{"ap":"FMEE","dep":"piste","av":"b789","cie":"Air Austral","q":0,"vue":"cockpit"}'; B=$?
