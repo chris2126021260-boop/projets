@@ -3,6 +3,7 @@
 mkdir -p captures
 adb install -r plein-ciel.apk || exit 1
 P=fr.pleinciel.app
+adb shell settings put secure immersive_mode_confirmations confirmed # pas de bulle d'aide sur les captures
 vol() { # nom, réglages JSON
   adb shell am force-stop $P; adb logcat -c
   adb shell "am start -W -n $P/.MainActivity --es essai '$2'"

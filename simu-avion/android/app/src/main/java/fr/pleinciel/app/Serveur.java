@@ -253,9 +253,11 @@ final class Serveur {
         }
         o.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + accepte + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
         o.flush();
-        // chaque côté envoie un signe de vie toutes les secondes, mais une télé qui charge le décor peut se taire longtemps
-        s.setSoTimeout(ecran ? 90000 : 15000);
-        Lien l = new Lien(s, o, ecran ? 8000 : 400);
+        // chaque côté envoie un signe de vie toutes les secondes, mais une télé qui charge le décor peut se taire longtemps,
+        // et avec elle la télécommande quand les deux tournent sur le même appareil
+        boolean patient = ecran || local;
+        s.setSoTimeout(patient ? 90000 : 15000);
+        Lien l = new Lien(s, o, patient ? 8000 : 400);
         ouverts.incrementAndGet();
         int id = 0;
         try {
