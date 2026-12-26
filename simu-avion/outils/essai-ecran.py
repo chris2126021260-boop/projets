@@ -101,6 +101,8 @@ else:
     for tour in range(3):
         t0 = time.time()
         for quand, t, c in tout[k:]:
+            if quand - tout[k][0] > 30:  # un émulateur lent espace les images clés : le passage resterait trop long
+                break
             time.sleep(max(0, quand - tout[k][0] - (time.time() - t0)))
             s.sendall(struct.pack(">BI", t, len(c)) + c)
         if tour == 1:

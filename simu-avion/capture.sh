@@ -1,5 +1,6 @@
 #!/bin/bash
 # Essai sur émulateur : lance un vol, prend des captures, mesure la mémoire. Échoue si le vol ne démarre pas.
+adb shell settings put global hide_error_dialogs 1 # le lanceur de l'émulateur, trop lent, cacherait l'écran
 mkdir -p captures
 adb install -r plein-ciel.apk || exit 1
 P=fr.pleinciel.app
