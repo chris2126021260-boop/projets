@@ -28,8 +28,8 @@ Puis ouvre `http://localhost:8000`.
 
 | Au doigt | Au clavier | Effet |
 |---|---|---|
-| Pouce gauche, en hauteur | Flèches haut et bas | Monter, descendre (au clavier, flèche bas pour monter ; sens réaliste au doigt dans les réglages) |
-| Pouce droit, en largeur | Flèches gauche et droite | Tourner, en vol comme au sol |
+| Joystick gauche | Flèches haut et bas | Monter, descendre (au clavier, flèche bas pour monter ; sens réaliste au doigt dans les réglages) |
+| Joystick droit | Flèches gauche et droite | Tourner, en vol comme au sol |
 | | Q, E | Palonnier |
 | Manette en haut à droite | Page haut, Page bas | Gaz ; tout en bas, inverseurs (R au clavier) |
 | VOLET − et + | V, F | Volets |
@@ -39,7 +39,7 @@ Puis ouvre `http://localhost:8000`.
 | Pilote auto | Z, T, I, N | Pilote auto, automanette, approche, navigation |
 | Vue, glisser, pincer | C | Changer de vue, regarder autour, zoomer |
 
-Le jeu s'affiche toujours en largeur. Les instruments complets sont dans la vue cockpit.
+Le jeu s'affiche toujours en largeur. Un réglage permet de tout piloter avec un seul joystick. Les instruments complets sont dans la vue cockpit.
 
 **Premier atterrissage :** choisis « En approche, 25 km », puis « Voler ». Le pilote automatique capte la piste et se pose ; sors les volets et le train en chemin. Pour te poser toi-même, choisis « En finale ».
 
