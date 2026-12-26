@@ -53,7 +53,9 @@ direct() {
   sleep 1; adb shell "am start -W -a android.intent.action.VIEW -d 'pleinciel://ecran?h=10.0.2.2&p=18095&c=ABCD2345'"
   for i in $(seq 20); do sleep 2; Q=$(adb logcat -d -s PleinCiel | grep -o "serveur local, port [0-9]*" | grep -o "[0-9]*$" | tail -1); [ -n "$Q" ] && break; done
   sleep 10; adb forward tcp:18080 tcp:$Q && timeout 330 python3 outils/essai-tele.py 18080 "adb exec-out screencap -p > captures/direct-telephone.png; touch captures/coupe"; local r=$?
-  touch captures/coupe; wait $e || r=1; adb logcat -d -s PleinCiel AndroidRuntime | tail -15; return $r
+  touch captures/coupe; wait $e || r=1
+  adb logcat -d -s PleinCiel | grep -q "télécommande affichée" || { echo "boutons absents du téléphone"; r=1; }
+  adb logcat -d -s PleinCiel AndroidRuntime | tail -15; return $r
 }
 # l'application du projecteur reçoit ce que le téléphone vient d'envoyer
 ecran() {

@@ -26,7 +26,7 @@ const P=new Map(),vue=$('#vue');let ec=0,tt=0;const ecart=()=>{const[a,b]=[...P.
 vue.addEventListener('pointerdown',e=>{if(P.size>1)return;try{vue.setPointerCapture(e.pointerId)}catch{}P.set(e.pointerId,{x:PX(e),y:PY(e),n:0});if(P.size===2)ec=ecart()});vue.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;const x=PX(e),y=PY(e);if(P.size===1){rx+=x-p.x;ry+=y-p.y}p.n+=hypot(x-p.x,y-p.y);p.x=x;p.y=y;if(P.size===2){const d=ecart();dire('z',ec/d);ec=d;p.n=99}});
 for(const n of['pointerup','pointercancel'])vue.addEventListener(n,e=>{const p=P.get(e.pointerId);P.delete(e.pointerId);if(p&&p.n<9&&n==='pointerup'){const t=performance.now();if(t-tt<330)dire('R');tt=t}});
 /* ---------- liaison ---------- */
-const att=$('#attente'),mot=$('#dit');function etat(){att.hidden=!perdu&&tele&&ws?.readyState===1;if(att.hidden)return;let h;const chez=infos?.local&&infos.partage;
+const att=$('#attente'),mot=$('#dit');function etat(){const v=!perdu&&tele&&ws?.readyState===1;if(v&&!att.hidden)console.log('télécommande affichée');att.hidden=v;if(v)return;let h;const chez=infos?.local&&infos.partage;
   if(!code)h='<p>Tape le code affiché sur la télé :</p><input type="text" id="code" maxlength="6" autocomplete="off" autocapitalize="characters">';
   else if(refus>2&&!chez&&!perdu)h='<p>La télé ne répond pas.</p><p class="note">Vérifie que le jeu est ouvert sur la télé et que le téléphone est sur le même Wi-Fi, puis scanne à nouveau le QR code.</p>';
   else if(perdu==='essai')h=`<p>Connexion au projecteur…</p><p class="note">Garde « Plein Ciel Écran » ouvert dessus.</p>${ARRET}`;

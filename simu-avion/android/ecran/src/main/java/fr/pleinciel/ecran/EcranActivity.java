@@ -36,6 +36,7 @@ import java.io.OutputStream;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -249,8 +250,9 @@ public class EcranActivity extends Activity implements SurfaceHolder.Callback {
             while (k + 4 < csd.length && !(csd[k] == 0 && csd[k + 1] == 0 && csd[k + 2] == 0 && csd[k + 3] == 1)) k++;
             MediaFormat f = MediaFormat.createVideoFormat("video/avc", l, t);
             if (k + 4 < csd.length) {
-                f.setByteBuffer("csd-0", ByteBuffer.wrap(csd, 0, k).slice());
-                f.setByteBuffer("csd-1", ByteBuffer.wrap(csd, k, csd.length - k).slice());
+                // deux tableaux à part : Android ignore le décalage d'un morceau de tableau et relirait le début
+                f.setByteBuffer("csd-0", ByteBuffer.wrap(Arrays.copyOfRange(csd, 0, k)));
+                f.setByteBuffer("csd-1", ByteBuffer.wrap(Arrays.copyOfRange(csd, k, csd.length)));
             } else f.setByteBuffer("csd-0", ByteBuffer.wrap(csd));
             if (Build.VERSION.SDK_INT >= 30) f.setInteger(MediaFormat.KEY_LOW_LATENCY, 1);
             m = MediaCodec.createDecoderByType("video/avc");

@@ -54,6 +54,8 @@ public class MainActivity extends Activity {
     private Diffusion diffusion;
     private boolean vers;
     private int rates;
+    /** Dernier état dit à la page du téléphone, redit quand elle finit de s'ouvrir après la liaison. */
+    private String dit;
     private WifiManager.WifiLock wifi;
     private final Handler h = new Handler(Looper.getMainLooper());
 
@@ -108,6 +110,11 @@ public class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " PleinCiel");
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         w.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView v, String u) {
+                if (v == web && dit != null && u.contains("/m") && u.contains(ICI)) dire(dit);
+            }
+
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {
                 return ICI.equals(q.getUrl().getHost()) && serveur != null ? null : servir(q.getUrl());
@@ -207,6 +214,7 @@ public class MainActivity extends Activity {
     }
 
     private void dire(String etat) {
+        dit = etat;
         web.evaluateJavascript("window.simuEcran && window.simuEcran('" + etat + "')", null);
     }
 
@@ -256,6 +264,7 @@ public class MainActivity extends Activity {
     }
 
     private void couper() {
+        dit = null;
         h.removeCallbacks(encore);
         if (diffusion != null) {
             Diffusion d = diffusion;
