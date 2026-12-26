@@ -19,6 +19,7 @@ Télécharge `plein-ciel.apk` (environ 1 Go) dans la [page des versions](https:/
 cd simu-avion/outils
 pip install -r requirements.txt
 python monde.py && python grands.py   # relief et images du monde, environ 1 Go, plusieurs heures
+python paquets.py ../jeu/donnees/paquets   # facultatif : regroupe les données pour un hébergement en ligne
 cd ../jeu && python -m http.server
 ```
 
@@ -39,9 +40,20 @@ Puis ouvre `http://localhost:8000`.
 | Pilote auto | Z, T, I, N | Pilote auto, automanette, approche, navigation |
 | Vue, glisser, pincer | C | Changer de vue, regarder autour, zoomer |
 
-Le jeu s'affiche toujours en largeur. Un réglage permet de tout piloter avec un seul joystick. Les instruments complets sont dans la vue cockpit.
+| Recentrer, ou deux touches rapides | | Remettre la caméra derrière l'avion |
+| ÉVACUER L'AVION | | Évacuation, à l'arrêt au sol ou après un amerrissage |
+
+Pose le pouce sur le joystick : son socle reste en place tant que le doigt est dedans, puis le suit au-delà. Partout ailleurs, le doigt tourne la caméra. La réponse des commandes (douce, normale, vive) se règle dans le menu pause. Le jeu s'affiche toujours en largeur. Un réglage permet de tout piloter avec un seul joystick. Les instruments complets sont dans la vue cockpit.
 
 **Premier atterrissage :** choisis « En approche, 25 km », puis « Voler ». Le pilote automatique capte la piste et se pose ; sors les volets et le train en chemin. Pour te poser toi-même, choisis « En finale ».
+
+## Évacuation
+
+Le signal sonne, l'équipage donne ses consignes, les portes s'ouvrent et les toboggans se gonflent, sur les deux ponts pour l'A380 et le 747. Chaque passager glisse puis court au point de rassemblement, et les pompiers arrivent. Si un moteur brûle, personne ne sort de ce côté. Après un amerrissage, les passagers montent sur les radeaux et sur les ailes.
+
+## Aéroports
+
+Les 30 084 aéroports sont dans le jeu. Terminaux, hangars, portes et voies viennent d'OpenStreetMap : 4 104 aéroports ont un terminal, avec son nom quand il est connu. La tour de contrôle est à sa vraie place quand la carte la donne ; sinon elle est posée près du terminal.
 
 ## Alarmes
 

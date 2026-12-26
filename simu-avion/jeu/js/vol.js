@@ -41,7 +41,7 @@ export class Vol{
     this.pilote(dt);
     /* moteurs */ this.gaz+=cl(this.gazCmd-this.gaz,-dt*1.2,dt*1.2);const revOk=this.revOn&&this.sol&&!a.prop0;this.rev+=cl((revOk?1:0)-this.rev,-dt,dt*.7);
     let Tt=0,My=0,ff=0;const M=this.mach,sg=at.r/1.225,n=a.ne;
-    for(let i=0;i<n;i++){const mort=this.panne[i]||this.carb<=0;const g=this.revOn?(revOk&&this.rev>.7?.72:0):this.gaz;const idle=this.sol?20:28,cible=mort?min(14,this.va*.09):idle+(100-idle)*pow(g,.78);const N=this.n1[i],r=a.prop?.9:lerp(.22,1.15,cl((N-20)/60));this.n1[i]+=cl((cible-N)*r,-13,a.prop?25:13)*dt;
+    for(let i=0;i<n;i++){const mort=this.panne[i]||this.carb<=0||this.coupe;const g=this.revOn?(revOk&&this.rev>.7?.72:0):this.gaz;const idle=this.sol?20:28,cible=mort?min(14,this.va*.09):idle+(100-idle)*pow(g,.78);const N=this.n1[i],r=a.prop?.9:lerp(.22,1.15,cl((N-20)/60));this.n1[i]+=cl((cible-N)*r,-13,a.prop?25:13)*dt;
       const k=mort?-.012*sg*M:pow(cl((this.n1[i]-18)/82),1.9);let T;if(a.prop)T=a.T*1000*k*min(1,58/max(this.va,30))*pow(sg,.85)*1.0;else T=a.T*1000*k*pow(sg,.74)*max(.35,1-(a.vieux?.32:.55)*M+.18*M*M);
       if(this.rev>.5)T*=-.42;this.poussee[i]=T;Tt+=T;const y=this.yMoteur(i);My-=T*y;ff+=mort?0:abs(T)/1000*(.0098+.0075*M)*(a.vieux?1.6:1)+.00034*a.T;}
     this.ff=ff;this.carb=max(0,this.carb-ff*dt);

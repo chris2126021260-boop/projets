@@ -1,5 +1,8 @@
 __pycache__/
+outils/.bat*.pkl
+outils/.portes.json
 jeu/donnees/monde/
 jeu/donnees/grands/
+jeu/donnees/paquets/
 captures/
 *.apk

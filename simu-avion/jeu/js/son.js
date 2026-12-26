@@ -43,6 +43,8 @@ export class Son{
   cloche(){for(let i=0;i<8;i++)this.bip(i%2?800:950,i*.08,.075,.09,'square')}
   claquet(){for(let i=0;i<6;i++)this.bip(1250,i*.075,.02,.2,'square')}
   corne(){this.bip(420,0,.3,.09,'sawtooth')}
+  evac(){for(let i=0;i<3;i++){this.bip(780,i*.24,.17,.10,'square');this.bip(1170,i*.24,.17,.04,'square')}} // signal d'évacuation
+  consigne(k){const b=this.voixT.P?.[k];if(b&&this.x)this.joue(b,this.a,1)}
   note(f,t0,d,g){const x=this.x;if(!x)return;const o=x.createOscillator(),k=this.gain(0),t=x.currentTime+t0;o.frequency.value=f;k.gain.setValueAtTime(0,t);k.gain.linearRampToValueAtTime(g*4.6,t+.004);k.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(k);k.connect(this.a);o.start(t);o.stop(t+d+.02)}
   async essai(c,k){this.ouvrir();this.muet(false);await this.voix(c);clearInterval(this.ie);this.fin=0;const r=(f,n,p)=>{let i=0;f();this.ie=setInterval(()=>{if(++i>=n)return clearInterval(this.ie);f()},p)};
     if(k==='crc')r(()=>this.crcA(),4,620);else if(k==='simple')this.simple();else if(k==='cav')this.debranche();else if(k==='alt')this.accordAlt();else if(k==='cloche')r(()=>this.cloche(),3,800);else if(k==='claquet')r(()=>this.claquet(),4,500);else if(k==='corne')r(()=>this.corne(),4,500);
