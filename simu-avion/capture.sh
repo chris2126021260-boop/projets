@@ -29,7 +29,7 @@ tele() {
   for i in $(seq 20); do sleep 2; Q=$(adb logcat -d -s PleinCiel | grep -o "serveur local, port [0-9]*" | grep -o "[0-9]*$" | tail -1); [ -n "$Q" ] && break; done
   [ -n "$Q" ] || { adb logcat -d -s PleinCiel AndroidRuntime | tail -30; return 1; }
   sleep 15; adb exec-out screencap -p > captures/tele-qr.png
-  adb forward tcp:18080 tcp:$Q && timeout 200 python3 outils/essai-tele.py 18080 "adb exec-out screencap -p > captures/tele-vol.png"; local r=$?
+  adb forward tcp:18080 tcp:$Q && timeout 330 python3 outils/essai-tele.py 18080 "adb exec-out screencap -p > captures/tele-vol.png"; local r=$?
   adb logcat -d -s PleinCiel | tail -15; return $r
 }
 essaiTele() { tele || { adb shell dumpsys activity exit-info $P | grep -q "FontsProvider in dying proc" && echo "::warning::télé : services Google redémarrés, essai refait" && sleep 20 && tele; }; }

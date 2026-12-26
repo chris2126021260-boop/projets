@@ -253,8 +253,9 @@ final class Serveur {
         }
         o.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + accepte + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
         o.flush();
-        s.setSoTimeout(15000); // chaque côté envoie un signe de vie toutes les secondes
-        Lien l = new Lien(s, o);
+        // chaque côté envoie un signe de vie toutes les secondes, mais une télé qui charge le décor peut se taire longtemps
+        s.setSoTimeout(ecran ? 90000 : 15000);
+        Lien l = new Lien(s, o, ecran ? 8000 : 400);
         ouverts.incrementAndGet();
         int id = 0;
         try {
@@ -347,10 +348,11 @@ final class Serveur {
     /** Une liaison ouverte. Un fil à part écrit, pour qu'un téléphone lent ne bloque pas les autres. */
     private static final class Lien {
         private final Socket s;
-        private final BlockingQueue<byte[]> aEcrire = new ArrayBlockingQueue<>(400);
+        private final BlockingQueue<byte[]> aEcrire;
 
-        Lien(Socket s, OutputStream o) {
+        Lien(Socket s, OutputStream o, int retard) {
             this.s = s;
+            aEcrire = new ArrayBlockingQueue<>(retard);
             fil("envoi", () -> {
                 try {
                     while (!s.isClosed()) {

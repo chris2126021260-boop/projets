@@ -27,7 +27,8 @@ export function brancher(J){
   async function relier(){try{infos=await(await fetch('/infos')).json();dessine()}catch{return void setTimeout(relier,1500)}
     ws=new WebSocket(`ws://${location.host}/ws?r=tele`);ws.onclose=()=>{M.clear();relie();setTimeout(relier,1500)};
     ws.onmessage=e=>{const d=e.data;if(d[0]==='+'){M.set(d.slice(1),performance.now());tout(d.slice(1));relie();return}if(d[0]==='-'){M.delete(d.slice(1));lache();relie();return}const i=d.indexOf('|'),a=d.slice(0,i);if(!M.has(a))tout(a);M.set(a,performance.now());relie();let m;try{m=JSON.parse(d.slice(i+1))}catch{return}if(Array.isArray(m)&&Object.hasOwn(F,m[0]))F[m[0]](m.slice(1))}}
-  setInterval(()=>{const t=performance.now();for(const[k,x]of M)if(t-x>5000){M.delete(k);lache()}relie();if(ws?.readyState===1)ws.send('');if(infos?.local&&!M.size)fetch('/infos').then(r=>r.json()).then(i=>{infos=i;dessine()}).catch(()=>{})},1000);
+  let tic=performance.now();setInterval(()=>{const t=performance.now();if(t-tic>2500)for(const k of M.keys())M.set(k,t);tic=t; // la télé chargeait : le téléphone n'est pas parti pour autant
+    for(const[k,x]of M)if(t-x>5000){M.delete(k);lache()}relie();if(ws?.readyState===1)ws.send('');if(infos?.local&&!M.size)fetch('/infos').then(r=>r.json()).then(i=>{infos=i;dessine()}).catch(()=>{})},1000);
   // sur le navigateur d'une télé, le son et le plein écran attendent un appui sur la télécommande de la télé
   if(!/PleinCiel/.test(navigator.userAgent)){const s=document.createElement('p');s.id='ok';s.textContent='Appuie sur OK sur la télécommande de la télé pour le son et le plein écran.';$('#app').append(s);const f=()=>{J.son();document.documentElement.requestFullscreen?.().catch(()=>{});s.remove();removeEventListener('keydown',f);removeEventListener('pointerdown',f)};addEventListener('keydown',f);addEventListener('pointerdown',f)}
   relier()}

@@ -41,10 +41,16 @@ def lire():
     return m
 
 
-def attendre(quoi, test, duree=120):
-    fin = time.time() + duree
+def attendre(quoi, test, duree=100, refaire=None):
+    fin, encore = time.time() + duree, 0
     while not test():
-        assert time.time() < fin, "trop long : " + quoi
+        if time.time() > fin:
+            for k, e in vu.items():
+                print("  ", k, str(e)[:160])
+            raise SystemExit("trop long : " + quoi)
+        if refaire and time.time() > encore:
+            encore = time.time() + 2
+            refaire()
         lire()
     print("ok :", quoi, flush=True)
 
@@ -52,8 +58,7 @@ def attendre(quoi, test, duree=120):
 attendre("menu reçu de la télé", lambda: "volet" in vu and "data-av" in vu["volet"][2] and vu["menu"][0] == 0)
 dire("c", "menu", "#voler")
 attendre("vol lancé depuis le téléphone", lambda: vu.get("hud", [1])[0] == 0 and "data-a" in vu["cmd"][2])
-dire("g", 0.3)
-attendre("manette des gaz", lambda: "gaz" in vu and vu["gaz"][1] not in ("", "0", "0 %"), 20)
+attendre("manette des gaz", lambda: "gaz" in vu and vu["gaz"][1] not in ("", "0", "0 %"), 90, lambda: dire("g", 0.3))
 dire("j", 0.5, 0.5, 0)
 time.sleep(3)
 if sys.argv[2:]:
