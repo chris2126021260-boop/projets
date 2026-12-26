@@ -3,7 +3,7 @@ import {KT,FT,G,n360,d180} from './vol.js'; const {PI,sin,cos,tan,min,max,abs,fl
 const V='#19ff4a',C='#29e6ff',M='#ff5cff',A='#ffb000',R='#ff2a20',B='#fff',J='#ffe63b',FO='#05070a',GT='#3d444d',P2=n=>String(n).padStart(2,'0'),P3=n=>String(n).padStart(3,'0');
 export class Ecrans{
   constructor(v,w,al,n=512){this.v=v;this.w=w;this.al=al;this.ab=v.a.c==='A';this.n=n;this.portee=20;this.terr=false;this.c={};for(const k of['pfd','nd','mot','sys']){const c=document.createElement('canvas');c.width=c.height=n;this.c[k]=c}this.tour=0;this.dec=0}
-  maj(){const t=this.tour++%6;if(t%2===0)this.pfd();else if(t===1)this.nd();else if(t===3)this.mot();else this.sys()}
+  maj(){const t=this.tour++%6;const k=t%2===0?'pfd':t===1?'nd':t===3?'mot':'sys';this[k]();return k}
   tout(){this.pfd();this.nd();this.mot();this.sys()}
   deb(k){const x=this.c[k].getContext('2d');x.setTransform(this.n/512,0,0,this.n/512,0,0);x.fillStyle=FO;x.fillRect(0,0,512,512);x.lineJoin='round';x.textBaseline='middle';this.x=x;return x}
   t(s,X,Y,h,c=B,al='center',g=600){const x=this.x;x.font=`${g} ${h}px "Roboto Condensed","Arial Narrow",Arial,sans-serif`;x.fillStyle=c;x.textAlign=al;x.fillText(s,X,Y)}
@@ -73,7 +73,7 @@ export class Ecrans{
     // train
     const T=(X,Y)=>{const s=v.train;const ok=s>.99,tr=s>.01&&!ok;if(s>.01)l([X-13,Y-10,X+13,Y-10,X,Y+12],ok?V:R,3,ok?V:null);if(tr)l([X-13,Y-10,X+13,Y-10,X,Y+12,X-13,Y-10],R,3);if(!s)t('UP',X,Y,17,B)};t('LDG GEAR',430,276,15,B);T(430,298);T(396,322);T(464,322);
     // messages
-    l([10,346,502,346],'#56606a',1.5);let y=368;const m=[...this.al.mode.filter(k=>/ENG|FUEL|OVERSPEED|WINDSHEAR/.test(k[0]))];if(this.al.mode.some(k=>k[0]==='STALL'))m.unshift(['STALL','r']);for(const[k,q]of m.slice(0,4)){t(k,14,y,21,q==='r'?R:A,'left',700);y+=27}const mm=[];if(v.parc)mm.push(['PARK BRK',V]);if(v.arme&&!v.spoil)mm.push(['GND SPLRS ARMED',V]);if(v.spoil>.05)mm.push(['SPEED BRK',v.gaz>.4?A:V]);if(v.autofrein)mm.push(['AUTO BRK '+['','LO','MED','MAX'][v.autofrein],V]);if(!v.sol&&v.trainCmd&&v.ra/FT<2500)mm.push(['LDG GEAR DN',V]);if(!P_(v))mm.push(['TCAS STBY',V]);if(v.feux.ph)mm.push(['LDG LT',V]);let y2=368;for(const[k,q]of mm.slice(0,5)){t(k,300,y2,18,q,'left');y2+=25}
+    l([10,346,502,346],'#56606a',1.5);let y=368;const m=[...this.al.mode.filter(k=>/ENG|FUEL|OVERSPEED|WINDSHEAR/.test(k[0]))];if(this.al.mode.some(k=>k[0]==='STALL'))m.unshift(['STALL','r']);for(const[k,q]of m.slice(0,4)){t(k,14,y,21,q==='r'?R:A,'left',700);y+=27}const mm=[];if(v.parc)mm.push(['PARK BRK',V]);if(v.arme&&!v.spoil)mm.push(['GND SPLRS ARMED',V]);if(v.spoil>.05)mm.push(['SPEED BRK',v.gaz>.4?A:V]);if(v.autofrein)mm.push(['AUTO BRK '+['','LO','MED','MAX'][v.autofrein],V]);if(!v.sol&&v.trainCmd&&v.ra/FT<2500)mm.push(['LDG GEAR DN',V]);if(!v.volé)mm.push(['TCAS STBY',V]);if(v.feux.ph)mm.push(['LDG LT',V]);let y2=368;for(const[k,q]of mm.slice(0,5)){t(k,300,y2,18,q,'left');y2+=25}
     if(!v.volé&&v.sol&&!m.length){const L=[['T.O '+(v.cran>0?'FLAPS OK':'FLAPS ......... T.O'),v.cran>0],['SPLRS '+(v.spoilCmd?'...... RETRACT':'OK'),!v.spoilCmd],['PARK BRK '+(v.parc?'...... OFF':'OFF'),!v.parc]];L.forEach(([k,o])=>{t(k,14,y,18,o?V:C,'left');y+=25})}}
   sys(){ const v=this.v,x=this.deb('sys'),t=this.t.bind(this),l=this.l.bind(this),ab=this.ab,k=ab?V:B,s=v.surf;
     t(v.sol||v.train>.1?'WHEEL':'CRUISE',14,20,20,B,'left');l([14,33,90,33],B,2);
@@ -83,5 +83,4 @@ export class Ecrans{
     const f=v.freinage;[[-1,160],[1,352]].forEach(([,X])=>{for(let i=0;i<2;i++){const T=round(35+(this.tf=(this.tf||0)*.9995+f*v.vsol*.004)*30);x.strokeStyle=T>300?A:'#8f98a3';x.lineWidth=2;x.strokeRect(X-34+i*42,300,26,44);t(T+'°',X-21+i*42,322,14,T>300?A:k)}});x.strokeStyle='#8f98a3';x.strokeRect(243,290,26,34);t('BRAKES '+round(f*100)+'%',256,362,16,f>.05?k:'#8f98a3');
     l([10,386,502,386],'#56606a',1.5);const T=v.atm;t('TAT '+round(T.T*(1+.2*v.mach*v.mach)-273.15)+' °C',14,410,17,k,'left');t('SAT '+round(T.T-273.15)+' °C',14,436,17,k,'left');t('G LOAD '+v.g.toFixed(2),256,410,17,abs(v.g-1)>.6?A:k);t('AOA '+(v.alpha/rad).toFixed(1)+'°',256,436,17,v.stick?R:k);const cab=min(v.pos[1]/FT,max(0,(v.pos[1]/FT-8000)*.22+min(v.pos[1]/FT,8000)*.25));t('CAB ALT '+round(cab/50)*50,498,410,17,k,'right');t('WIND '+round(hypot(v.vent[0],v.vent[2])/KT)+' kt',498,436,17,k,'right');const d=this.date?.()||'';t('UTC '+d,256,478,19,V)}
 }
-const P_=v=>v.volé;
-export function boutonPA(v){} 
+

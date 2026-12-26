@@ -1,8 +1,8 @@
 // Rendu du monde : terrain, eau, pistes, villes, ciel, nuages, balisage.
 import * as T from '../lib/three.js'; import {construire,simplifier} from './modele.js'; import {parId} from './avions.js'; import {COMPAGNIES} from './compagnies.js'; import {isa} from './vol.js';
 const {PI,sin,cos,min,max,abs,floor,hypot,sqrt,exp,random}=Math,rad=PI/180,cl=(x,a=0,b=1)=>x<a?a:x>b?b:x,lerp=(a,b,t)=>a+(b-a)*t,ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
-export const U={uCam:{value:new T.Vector3()},uSun:{value:new T.Vector3(0,1,0)},uSunC:{value:new T.Color()},uAmb:{value:new T.Color()},uHor:{value:new T.Color()},uZen:{value:new T.Color()},uFog:{value:3e-5},uFogH:{value:2600},uT:{value:0},uNuit:{value:0},uBruit:{value:null},uPx:{value:800},uCouv:{value:0}};
-const TETE=`precision highp float;uniform vec3 uCam,uSun,uSunC,uAmb,uHor,uZen;uniform float uFog,uFogH,uT,uNuit,uPx,uCouv;uniform sampler2D uBruit;`;
+export const U={uCam:{value:new T.Vector3()},uSun:{value:new T.Vector3(0,1,0)},uSunC:{value:new T.Color()},uAmb:{value:new T.Color()},uHor:{value:new T.Color()},uZen:{value:new T.Color()},uFog:{value:3e-5},uFogH:{value:2600},uT:{value:0},uNuit:{value:0},uBruit:{value:null},uPx:{value:800},uCouv:{value:0},uPh:{value:new T.Vector4()},uPhD:{value:new T.Vector3(0,0,-1)}};
+const TETE=`precision highp float;uniform vec3 uCam,uSun,uSunC,uAmb,uHor,uZen;uniform float uFog,uFogH,uT,uNuit,uPx,uCouv;uniform sampler2D uBruit;uniform vec4 uPh;uniform vec3 uPhD;vec3 phare(vec3 r){vec3 d=r-uPh.xyz;float l=max(length(d),.1);return vec3(1.,.95,.85)*uPh.w*smoothstep(.86,.985,dot(d/l,uPhD))/(1.+l*l/9000.);}`;
 const POSE=`vec3 rel(vec3 w){vec3 r=w-uCam;r.y-=dot(r.xz,r.xz)/12742000.;return r;}\nvec4 ecran(vec3 r){return projectionMatrix*vec4(mat3(viewMatrix)*r,1.);}\n`;
 const BRUME=`vec3 brume(vec3 c,vec3 r){float d=length(r),y0=max(uCam.y,0.),dy=r.y,a=exp(-y0/uFogH);float k=abs(dy)<1.?a:uFogH/dy*(a-exp(-max(y0+dy,-200.)/uFogH));float f=1.-exp(-uFog*d*clamp(k,0.,1.2));vec3 v=r/max(d,.001);float s=pow(max(dot(v,uSun),0.),6.);return mix(c,uHor+uSunC*s*.10,f);}\n#define SORTIE #include <tonemapping_fragment>\n`;
 const FIN=`\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n`, SORT=BRUME.replace('#define SORTIE #include <tonemapping_fragment>\n','');
@@ -19,13 +19,13 @@ void main(){float d=length(vR);vec3 c=texture2D(map,vU).rgb;vec3 m=texture2D(mas
  float g=1.+(n1-.5)*.75*f1+(n2-.5)*(.55+uDet*.35)*f2+(n3-.5)*(.20+uDet*.45)*f3;
  if(uDet>.5){vec2 q=p/420.;q+=vec2(n3,n2)*.8;vec2 i=floor(q);float ch=h21(i);float ag=(1.-m.g)*(1.-m.b);c*=1.+ag*(ch-.5)*.30*exp(-d/22000.);}
  c=max(c*g,0.);c=mix(c,c*vec3(.82,.95,.72),m.g*f2*.5);
- vec3 N=normalize(vN);float nl=max(dot(N,uSun),0.);vec3 l=uAmb*(.72+.28*N.y)+uSunC*nl*(1.-uCouv*.85);float lu=dot(c,vec3(.3,.59,.11));c=max(mix(vec3(lu),c,1.28),0.);vec3 o=c*(l*.60+uAmb*.05);
+ vec3 N=normalize(vN);float nl=max(dot(N,uSun),0.);vec3 l=uAmb*(.72+.28*N.y)+uSunC*nl*(1.-uCouv*.85);float lu=dot(c,vec3(.3,.59,.11));c=max(mix(vec3(lu),c,1.28),0.);vec3 o=c*(l*.60+uAmb*.05+phare(vR));
  float e=smoothstep(.40,.62,m.r);
  if(e>0.){vec2 a=texture2D(uBruit,p/61.+uT*.012).rg+texture2D(uBruit,p.yx/37.-uT*.017).rg-1.,b=texture2D(uBruit,p/700.+uT*.003).rg-.5;float r=exp(-d/3500.);vec3 n=normalize(vec3((a.x*.16*r+b.x*.10),1.,(a.y*.16*r+b.y*.10)));vec3 v=-vR/d;float fr=.03+.97*pow(1.-max(dot(n,v),0.),5.);fr=min(fr,.75);vec3 R=reflect(-v,n);vec3 ci=mix(uHor,uZen,sqrt(clamp(R.y,0.,1.)));vec3 h=normalize(v+uSun);float sp=pow(max(dot(n,h),0.),mix(90.,420.,r))*(1.-uCouv);vec3 eau=vec3(.012,.052,.082)*(uAmb*1.4+uSunC*.35)+c*.10*uAmb;eau=mix(eau,ci,fr)+uSunC*sp*1.6*step(0.,uSun.y);o=mix(o,eau,e);}
  if(uNuit>.02){float vi=smoothstep(.12,.75,m.b)*(1.-e);if(vi>0.){float s=0.;vec2 q=p/24.,i=floor(q),f=fract(q)-.5;float k=h21(i);float w=max(fwidth(q.x),fwidth(q.y));float pt=smoothstep(.13,.0,length(f+vec2(k-.5,fract(k*7.)-.5)*.7))*step(.45,k);s=mix(pt*2.2,.085,clamp(w*1.3-.15,0.,1.));vec2 q2=(p+vec2(n3-.5,n2-.5)*260.)/210.;float ru=min(abs(fract(q2.x)-.5),abs(fract(q2.y+n3*.3)-.5));s+=smoothstep(.035+w*.05,.0,ru)*.15*(.4+n2);float ha=texture2D(uBruit,p/5200.).r;s*=.35+1.1*ha;o+=mix(vec3(1.,.62,.26),vec3(1.,.90,.72),fract(k*13.)*.7)*s*vi*uNuit*1.15;}}
  gl_FragColor=vec4(brume(o,vR),1.);${FIN}}`;
 const FS_SURF=`varying vec3 vR,vW;varying float vC;void main(){float d=length(vR);vec2 p=vW.xz;float n=texture2D(uBruit,p/19.).g,n2=texture2D(uBruit,p/140.).r;vec3 c;if(vC>1.5){c=vec3(.78,.55,.06);}else{c=mix(vec3(.105,.108,.115),vec3(.36,.355,.34),(vC-.4)*4.5)*(.8+.4*n2+(n-.5)*.35*exp(-d/500.));if(vC>.6){vec2 q=abs(fract(p/7.5)-.5);float w=max(fwidth(p.x),fwidth(p.y))/7.5;float j=smoothstep(.49-w,.5,max(q.x,q.y));c*=1.-.28*j*clamp(1.-w*4.,0.,1.);}}
- float a=vC>1.5?clamp(1.6-d/1500.,0.,1.):1.;vec3 o=c*(uAmb+uSunC*max(uSun.y,0.)*(1.-uCouv*.85))*1.1;gl_FragColor=vec4(brume(o,vR),a);${FIN}}`;
+ float a=vC>1.5?clamp(1.6-d/1500.,0.,1.):1.;vec3 o=c*(uAmb+uSunC*max(uSun.y,0.)*(1.-uCouv*.85)+phare(vR)*2.)*1.1;gl_FragColor=vec4(brume(o,vR),a);${FIN}}`;
 const FS_PISTE=H+`uniform float uL,uw,uDur;uniform vec2 uNum;uniform sampler2D uAt;varying vec3 vR,vW;varying vec2 vP;
 float aa(float x,float w){return clamp(.5-x/max(w,.0005),0.,1.);}float bande(float x,float c,float l,float w){return aa(abs(x-c)-l*.5,w);}
 void main(){float d=length(vR);float a=vP.x,b=vP.y;float wa=fwidth(a),wb=fwidth(b);vec2 p=vW.xz;float n=texture2D(uBruit,p/13.).g,n2=texture2D(uBruit,p/160.).r,n4=texture2D(uBruit,vec2(b/9.,a/400.)).r;vec3 c;float al=1.;
@@ -37,7 +37,7 @@ void main(){float d=length(vR);float a=vP.x,b=vP.y;float wa=fwidth(a),wb=fwidth(
    vec2 t=vec2(bb/15.+.5,(e-46.)/36.);if(t.x>0.&&t.x<1.&&t.y>0.&&t.y<1.){float k=debut?uNum.x:uNum.y;m=max(m,texture2D(uAt,vec2((mod(k,8.)+t.x)/8.,1.-(floor(k/8.)+1.-t.y)/4.)).r);}}
   float us=.55+.45*n;c=mix(c,vec3(.80),m*us*mix(1.,.45,g));al=1.;
  }else{c=mix(vec3(.10,.13,.045),vec3(.24,.19,.11),n2*.8)*(.7+.6*n);al=aa(abs(b)-uw*.5+2.*n,2.)*.85;}
- vec3 o=c*(uAmb+uSunC*max(uSun.y,0.)*(1.-uCouv*.85))*1.1;gl_FragColor=vec4(brume(o,vR),al);${FIN}}`;
+ vec3 o=c*(uAmb+uSunC*max(uSun.y,0.)*(1.-uCouv*.85)+phare(vR)*2.)*1.1;gl_FragColor=vec4(brume(o,vR),al);${FIN}}`;
 const FACADE=H+`uniform float uX;varying vec3 vR,vN,vF;varying float vS;varying vec3 vD;
 void main(){float d=length(vR);vec3 N=normalize(vN);float gr=smoothstep(14.,26.,vD.z);float s=vS;vec3 c;float em=0.;
  if(N.y>.5){vec3 t=mix(vec3(.33,.32,.31),vec3(.55,.54,.52),fract(s*5.));if(vD.z<11.&&vD.x<26.)t=mix(vec3(.36,.17,.10),vec3(.22,.20,.19),step(.62,fract(s*9.)));c=t*(.75+.5*texture2D(uBruit,vF.xy/14.).g);}

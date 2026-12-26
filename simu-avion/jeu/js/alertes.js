@@ -37,7 +37,7 @@ export class Alertes{
     if(!v.sol&&fpm<-60&&this.maxRa>300){for(const h of A?[2500,1000,500,400,300,200,100,50,40,30,20,10,5]:[2500,1000,500,400,300,200,100,50,40,30,20,10])if(pres>h&&ra<=h&&!gp){if(h===20&&A&&!(P.gs==='FLARE'))continue;this.dire(''+h,1,h<=50?1:3)}
       const dh=this.decision;if(E||P.app){if(pres>dh+100&&ra<=dh+100)this.dire(A?'hundredabove':'approachingmin',3,2);if(pres>dh&&ra<=dh)this.dire('minimums',3,2)}
       if(A&&v.gaz>.03&&((!P.on&&ra<=20)||(P.on&&ra<=10))&&ra>1)this.dire('retard',1.1,1)}
-    if(v.sol&&this.maxRa>300&&v.spoil>.7&&!this.dit.sp){this.dit.sp=1;this.dire('spoilers',1,4)}if(v.sol&&v.rev>.8&&!this.dit.rv){this.dit.rv=1;this.dire('reverse',1,5)}if(!v.sol&&ra>300)this.dit.sp=this.dit.rv=0;
+    if(v.sol&&this.maxRa>300&&v.spoil>.7&&v.vsol>25&&!this.dit.sp){this.dit.sp=1;this.dire('spoilers',1,4)}if(v.sol&&v.rev>.8&&v.vsol>25&&!this.dit.rv){this.dit.rv=1;this.dire('reverse',1,5)}if(!v.sol&&ra>300)this.dit.sp=this.dit.rv=0;
     for(let i=0;i<v.a.ne;i++)if(v.panne[i]){L.push([(v.panne[i]===2?'ENG FIRE ':'ENG FAIL ')+(i+1),'r']);if(!this.dit['p'+i]){this.dit['p'+i]=1;this.dire(v.panne[i]===2?'engfire':'engfail',1,1)}}
     if(v.carb<v.carbMax*.03)L.push(['FUEL LOW','r']);
     this.mode=L; }

@@ -22,10 +22,11 @@ def un(a):
 if __name__=='__main__':
     os.makedirs(OUT,exist_ok=True); A=json.load(open('../jeu/donnees/aeroports.json')); from math import hypot,cos,radians
     L=lambda p:hypot((p[4]-p[2])*111000,(p[5]-p[3])*111320*cos(radians(p[2])))
-    J=[(a[0],a[5],a[6]) for a in A if a[8]==2 or (a[9] and L(a[10][0])>=2400)]; print(len(J),'aéroports',flush=True)
+    J=[(a[0],a[5],a[6]) for a in A if a[8]==2 or (a[9] and L(a[10][0])>=2400)]; from monde import part; J=part(J); print(len(J),'aéroports',flush=True)
     with mp.get_context('spawn').Pool(6,maxtasksperchild=40) as P:
         t=0
         for i,x in enumerate(P.imap_unordered(un,J)):
             t+=x
             if i%50==0: print(i,t//1048576,'Mo',flush=True)
-    json.dump(sorted(f[:-4] for f in os.listdir(OUT) if f.endswith('.bin')),open(OUT+'/index.json','w'),separators=(',',':')); print('total',t//1048576,'Mo')
+    if 'PART' not in os.environ: json.dump(sorted(f[:-4] for f in os.listdir(OUT) if f.endswith('.bin')),open(OUT+'/index.json','w'),separators=(',',':'))
+    print('total',t//1048576,'Mo')

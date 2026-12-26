@@ -1,0 +1,104 @@
+name: Plein Ciel (Android)
+on:
+  push:
+    paths: ["simu-avion/**", "!simu-avion/README.md", ".github/workflows/simu-avion-android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: "plein-ciel-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  # Relief et images du monde entier (environ 1 Go), recalculés depuis les sources publiques puis gardés en cache.
+  donnees:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] }
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            simu-avion/jeu/donnees/monde
+            simu-avion/jeu/donnees/grands
+          key: plein-ciel-${{ hashFiles('simu-avion/outils/monde.py', 'simu-avion/outils/grands.py', 'simu-avion/outils/sol.py') }}-${{ matrix.part }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: simu-avion/outils
+        env: { PART: "${{ matrix.part }}/18" }
+        run: |
+          pip install -q numpy pillow scipy rasterio requests
+          python monde.py
+          python grands.py
+          du -sh ../jeu/donnees/monde ../jeu/donnees/grands
+      - uses: actions/upload-artifact@v4
+        with:
+          name: donnees-${{ matrix.part }}
+          path: |
+            simu-avion/jeu/donnees/monde
+            simu-avion/jeu/donnees/grands
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+  apk:
+    needs: donnees
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "donnees-*", merge-multiple: true, path: simu-avion/jeu/donnees }
+      - name: Index des données
+        working-directory: simu-avion/jeu/donnees
+        run: |
+          python3 - <<'P'
+          import os, json
+          for d, mini in (("monde", 380), ("grands", 1900)):
+              l = sorted(f[:-4] for f in os.listdir(d) if f.endswith(".bin"))
+              json.dump(l, open(d + "/index.json", "w"))
+              print(d, len(l), sum(os.path.getsize(f"{d}/{f}.bin") for f in l) // 2**20, "Mo")
+              assert len(l) >= mini, "données incomplètes"
+          P
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.13" }
+      - run: gradle :app:assembleDebug --no-daemon && mv app/build/outputs/apk/debug/app-debug.apk ../plein-ciel.apk && rm -rf app/build app/src/main/assets && ls -l ../plein-ciel.apk
+        working-directory: simu-avion/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plein-ciel-apk
+          path: simu-avion/plein-ciel.apk
+          compression-level: 0
+      - name: Accélération de l'émulateur
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Essai sur Android 14
+        timeout-minutes: 25
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disk-size: 9G
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: simu-avion
+          script: ./capture.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plein-ciel-captures
+          path: simu-avion/captures
+      - name: Publier l'APK
+        if: github.ref == 'refs/heads/main'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view plein-ciel >/dev/null 2>&1 || gh release create plein-ciel --title "Plein Ciel" --notes "Dernière version de l'APK de Plein Ciel, simulateur de vol hors ligne pour Android."
+          gh release upload plein-ciel simu-avion/plein-ciel.apk --clobber

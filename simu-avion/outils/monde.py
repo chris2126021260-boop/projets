@@ -1,5 +1,5 @@
 """Base mondiale : par degré, image satellite (ESA WorldCover S2), nature du sol et relief. Un fichier .bin par bloc de 10°.
-usage : monde.py [la lo ...] (coins sud-ouest des blocs)"""
+usage : monde.py [la lo ...] (coins sud-ouest des blocs) ; PART=i/n pour n'en faire qu'une part"""
 import sys,os,io,json,math,struct,warnings,time,concurrent.futures as cf, multiprocessing as mp
 import numpy as np, rasterio, requests
 from rasterio.enums import Resampling
@@ -10,6 +10,7 @@ os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',CPL_VSIL_CURL_ALLOWED
 OUT='../jeu/donnees/monde'; NI,NM,NH=384,64,120; Z=7
 S2='/vsicurl/https://esa-worldcover-s2.s3.eu-central-1.amazonaws.com/rgbnir/2021/%s/ESA_WorldCover_10m_2021_v200_%s%s_S2RGBNIR.tif'
 WC='/vsicurl/https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_%s%s_Map.tif'
+def part(L): i,n=map(int,os.environ.get('PART','0/1').split('/')); return L[i::n]
 ns=lambda a:('N%02d'%a) if a>=0 else 'S%02d'%-a
 ew=lambda a:('E%03d'%a) if a>=0 else 'W%03d'%-a
 def couleur(v,E):   # v réflectance (3,h,w), E part d'eau ; la même courbe partout, sans raccord visible
@@ -74,7 +75,7 @@ def bloc(p):
 if __name__=='__main__':
     os.makedirs(OUT,exist_ok=True); a=[int(x) for x in sys.argv[1:]]
     L=list(zip(a[::2],a[1::2])) or [(la,lo) for la in range(-90,90,10) for lo in range(-180,180,10)]
-    with mp.get_context('spawn').Pool(5) as P: t=sum(P.imap_unordered(bloc,L))
-    if not a:
+    with mp.get_context('spawn').Pool(5) as P: t=sum(P.imap_unordered(bloc,part(L)))
+    if not a and 'PART' not in os.environ:
         json.dump(sorted(f[:-4] for f in os.listdir(OUT) if f.endswith('.bin')),open(OUT+'/index.json','w'))
     print('total',t//1048576,'Mo')

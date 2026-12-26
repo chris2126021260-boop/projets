@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Plein Ciel</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="description" content="Simulateur de vol hors ligne : tous les Airbus, tous les Boeing, tous les aéroports du monde.">
+<link rel="stylesheet" href="style.css"></head><body>
+<canvas id="vue"></canvas>
+<div id="menu" hidden>
+ <header><b class="logo">Plein Ciel</b><nav id="onglets"></nav></header>
+ <section id="volet"></section>
+ <aside id="fiche"></aside>
+ <footer><div id="resume"></div><button id="voler">Voler</button></footer>
+</div>
+<div id="hud" hidden>
+ <div id="haut"><button id="b-pause" aria-label="Pause">II</button><button id="b-vue">Vue</button><button id="b-fcu">Pilote auto</button><span id="info"></span></div>
+ <div id="fcu" hidden></div>
+ <canvas id="i-pfd" width="512" height="512"></canvas><canvas id="i-nd" width="512" height="512"></canvas>
+ <div id="mini"></div>
+ <div id="manche"><i></i></div><div id="palo"><i></i></div>
+ <div id="gaz"><span id="gazv">0</span><i></i><em>TOGA</em><em>CLB</em><em>0</em><em>REV</em></div>
+ <div id="cmd"></div>
+ <div id="msg"></div>
+</div>
+<div id="carte" hidden></div>
+<div id="charge"><b class="logo">Plein Ciel</b><p id="etape">Préparation…</p><div class="barre"><i></i></div></div>
+<script type="module" src="js/jeu.js"></script></body></html>
