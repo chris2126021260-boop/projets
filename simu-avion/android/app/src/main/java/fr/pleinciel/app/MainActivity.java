@@ -42,6 +42,7 @@ public class MainActivity extends Activity {
     private WebView dehors;
     private Presentation ecran;
     private DisplayManager ecrans;
+    private DisplayManager.DisplayListener guet;
     private boolean partage;
 
     @Override
@@ -49,7 +50,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         ecrans = (DisplayManager) getSystemService(DISPLAY_SERVICE);
-        ecrans.registerDisplayListener(new DisplayManager.DisplayListener() {
+        guet = new DisplayManager.DisplayListener() {
             @Override
             public void onDisplayAdded(int id) {
                 projeter();
@@ -63,7 +64,8 @@ public class MainActivity extends Activity {
             public void onDisplayChanged(int id) {
                 projeter();
             }
-        }, null);
+        };
+        ecrans.registerDisplayListener(guet, null);
         web = vue();
         setContentView(web);
         plein();
@@ -206,7 +208,11 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        ecrans.unregisterDisplayListener(guet);
         couper();
+        // Android peut recréer l'écran : sans ceci, l'ancien jeu continuerait de tourner derrière le nouveau
+        if (web.getParent() != null) ((ViewGroup) web.getParent()).removeView(web);
+        web.destroy();
         super.onDestroy();
     }
 
