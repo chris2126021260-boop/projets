@@ -75,7 +75,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 "use strict";
 const $ = id => document.getElementById(id);
 const cv = $("c"), ctx = cv.getContext("2d");
-const W = 400, ORBIT = 34, FLY = 520, STEP = 1/120;
+const W = 400, ORBIT = 34, FLY = 520, STEP = 1/120, MAX_BOUNCES = 10, VOID_UP = 3, VOID_MAX = 260;
 const SKINS = [["#5ee7ff",0],["#ff7ac3",20],["#9dff7a",60],["#ffb84d",150],["#ffffff",300]];
 
 let save = {best:0, shards:0, skin:0, mute:false, day:"", dayBest:0};
@@ -122,7 +122,7 @@ function renderMissions(el, won=[]) {
 }
 
 /* ---------- état ---------- */
-let banner = null, beat = 0, tune = 0, G = null, screen = "menu", parts = [], texts = [], trail = [], shake = 0, H = 700, scale = 1, offX = 0, dpr = 1, clock = 0;
+let banner = null, beat = 0, G = null, screen = "menu", parts = [], texts = [], trail = [], shake = 0, H = 700, scale = 1, offX = 0, dpr = 1, clock = 0;
 
 function rnd() { // mulberry32 : même graine = même parcours
   let t = G.seed = (G.seed + 0x6D2B79F5) | 0;
@@ -157,17 +157,146 @@ function addAnchor() {
 const anchorAt = i => G.anchors.find(a => a.i === i);
 
 /* ---------- son ---------- */
-let ac = null;
+let ac = null, sfxOut = null, music = null;
+function audio() { // à appeler depuis un toucher : les navigateurs l'exigent
+  if (!ac) {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    sfxOut = ac.createDynamicsCompressor(); // évite la saturation quand tout joue ensemble
+    sfxOut.connect(ac.destination);
+    music = player(ac, sfxOut);
+  }
+  if (ac.state === "suspended") ac.resume();
+  composeAll();
+}
+
+/* Musique épique en la mineur, entièrement synthétisée.
+   niveau 0 : nappe · 1 : + basse et tambours (non utilisé seul) · 2 : + cordes · 3 : + cuivres · 4 : + chœur aigu */
+function makeMusic(ctx, out) {
+  const BPM = 138, S = 60/BPM/4;
+  const hz = n => 440*Math.pow(2, (n-69)/12);
+  const CHORDS = [[45,57,60,64],[41,57,60,65],[48,55,60,64],[43,55,59,62],[45,57,60,64],[41,57,60,65],[38,57,62,65],[40,55,59,64]];
+  const HORN = [ // [pas, note, durée] pour chaque mesure
+    [[0,69,6],[6,72,2],[8,76,8]], [[0,77,6],[6,76,2],[8,72,8]], [[0,76,6],[6,74,2],[8,72,4],[12,67,4]], [[0,74,12],[12,71,4]],
+    [[0,72,6],[6,74,2],[8,76,8]], [[0,81,8],[8,79,4],[12,77,4]], [[0,77,6],[6,76,2],[8,74,8]], [[0,76,8],[8,71,8]]];
+  const ACCENT = {0:1, 3:.75, 6:.75, 8:.95, 11:.75, 14:.75}; // rythme 3-3-2 des bandes-annonces
+  const ARP = [1,2,3,2, 1,2,3,2, 3,2,1,2, 3,2,1,2];
+
+  const bus = ctx.createGain(); bus.gain.value = .8; bus.connect(out);
+  const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), nd = noise.getChannelData(0);
+  for (let i=0; i<nd.length; i++) nd[i] = Math.random()*2 - 1;
+  const hall = ctx.createBuffer(2, Math.floor(ctx.sampleRate*1.8), ctx.sampleRate);
+  for (let c=0; c<2; c++) { const d = hall.getChannelData(c); for (let i=0; i<d.length; i++) d[i] = (Math.random()*2-1)*Math.pow(1 - i/d.length, 3); }
+  const verb = ctx.createConvolver(), wet = ctx.createGain(); verb.buffer = hall; wet.gain.value = .35; verb.connect(wet).connect(bus);
+
+  function tone(t, note, dur, vol, {type="sawtooth", cut=1500, attack=.01, release=.08, detune=0, send=true}={}) {
+    const g = ctx.createGain(), f = ctx.createBiquadFilter();
+    f.type = "lowpass"; f.frequency.setValueAtTime(cut*.5, t); f.frequency.linearRampToValueAtTime(cut, t + attack);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack);
+    g.gain.setValueAtTime(vol, t + Math.max(attack, dur - release)); g.gain.linearRampToValueAtTime(0, t + Math.max(attack, dur - release) + release);
+    for (const d of detune ? [-detune, detune] : [0]) {
+      const o = ctx.createOscillator(); o.type = type; o.frequency.value = hz(note); o.detune.value = d;
+      o.connect(f); o.start(t); o.stop(t + Math.max(attack + release, dur) + .02);
+    }
+    f.connect(g); g.connect(bus); if (send) g.connect(verb);
+  }
+  function hit(t, dur, vol, freq, type="bandpass") {
+    const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    n.buffer = noise; n.loop = true; f.type = type; f.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    n.connect(f).connect(g); g.connect(bus); g.connect(verb); n.start(t); n.stop(t + dur);
+  }
+  function taiko(t, vol) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(52, t + .16);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .42);
+    o.connect(g); g.connect(bus); g.connect(verb); o.start(t); o.stop(t + .44);
+    hit(t, .07, vol*.5, 420);
+  }
+
+  function step(n, t, lvl) {
+    const i = n % 16, bar = Math.floor(n/16) % 8, ch = CHORDS[bar], acc = ACCENT[i];
+    if (i === 0) for (const p of ch.slice(1)) tone(t, p, 16*S, .045, {cut:lvl > 1 ? 1100 : 750, attack:.18, release:.3, detune:9});
+    if (lvl < 1) return;
+    if (acc) { taiko(t, (i % 8 ? .3 : .55)*acc); tone(t, ch[0], S*2.4, .15*acc, {cut:900, detune:6, send:false}); }
+    if (lvl < 2) return;
+    tone(t, ch[ARP[i]] + 12, S*.8, acc ? .07 : .04, {cut:2600, attack:.006, release:.04, detune:5});
+    if (n % 128 === 0) hit(t, 1.6, .16, 5000, "highpass");
+    if (bar === 7 && i >= 8) hit(t, .09, .05 + (i-8)*.018, 1700); // roulement avant la reprise
+    if (lvl < 3) return;
+    for (const [at, note, len] of HORN[bar]) if (at === i) {
+      tone(t, note, len*S, .1, {cut:1900, attack:.05, release:.12, detune:7});
+      tone(t, note - 12, len*S, .07, {cut:1200, attack:.05, release:.12, detune:7});
+      if (lvl > 3) tone(t, note + 12, len*S, .05, {type:"triangle", cut:4000, attack:.09, release:.2, detune:10});
+    }
+    if (lvl > 3 && (i === 13 || i === 15)) taiko(t, .25);
+  }
+
+  return {step, S};
+}
+
+/* Chaque niveau est calculé une seule fois, en arrière-plan, puis joué en boucle :
+   pendant la partie, la musique ne coûte presque rien au téléphone. */
+const RATE = 24000, BAR = 16*60/138/4, LOOP = BAR*8, loops = [];
+let composing = false;
+async function composeAll() {
+  if (composing) return;
+  composing = true;
+  try {
+    for (const lvl of [2,0,3,4]) {
+      const len = Math.round(LOOP*RATE), tail = 2*RATE;
+      const off = new OfflineAudioContext(2, len + tail, RATE), m = makeMusic(off, off.destination);
+      for (let n=0; n<128; n++) m.step(n, n*m.S, lvl);
+      const full = await off.startRendering(), loop = off.createBuffer(2, len, RATE);
+      for (let c=0; c<2; c++) { // l'écho de la fin est replié sur le début : boucle sans coupure
+        const src = full.getChannelData(c), dst = loop.getChannelData(c);
+        dst.set(src.subarray(0, len));
+        for (let i=0; i<tail; i++) dst[i] += src[len + i];
+      }
+      loops[lvl] = loop;
+    }
+  } catch(e) {}
+}
+function player(ctx, out) {
+  const bus = ctx.createGain(); bus.gain.value = .8; bus.connect(out);
+  let voices = [], t0 = 0, lvl = -1;
+  return {
+    bus,
+    restart() { for (const v of voices) if (v) v.src.stop(); voices = []; t0 = ctx.currentTime + .08; lvl = -1; },
+    set(want) {
+      const now = ctx.currentTime;
+      loops.forEach((buffer, k) => {
+        if (!buffer || voices[k]) return;
+        const src = ctx.createBufferSource(), g = ctx.createGain();
+        src.buffer = buffer; src.loop = true; g.gain.value = 0; src.connect(g).connect(bus);
+        const t = Math.max(now + .05, t0); src.start(t, (t - t0) % LOOP); // tous les niveaux restent synchronisés
+        voices[k] = {src, g}; lvl = -1;
+      });
+      while (want >= 0 && !voices[want]) want--;
+      if (want < 0 || want === lvl) return;
+      const at = lvl < 0 ? now : t0 + Math.ceil((now - t0)/BAR)*BAR; // on change en début de mesure
+      voices.forEach((v, k) => { if (v) { v.g.gain.cancelScheduledValues(now); v.g.gain.setTargetAtTime(k === want ? 1 : 0, Math.max(now, at - .03), .03); } });
+      lvl = want;
+    }
+  };
+}
+function musicTick() {
+  if (!ac || save.mute || ac.state !== "running") return;
+  let want = screen === "play" ? 2 : 0;
+  if (screen === "play" && G.started)
+    want = G.epic = Math.max(G.epic || 2, G.cur >= 25 ? 4 : G.cur >= 8 || G.combo >= 3 ? 3 : 2);
+  music.bus.gain.setTargetAtTime(screen === "play" ? .8 : .45, ac.currentTime, .15);
+  music.set(want);
+}
+
 function beep(freq, dur=.12, type="sine", vol=.16, slide=0) {
   if (save.mute) return;
   try {
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-    if (ac.state === "suspended") ac.resume();
+    audio();
     const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
     o.type = type; o.frequency.setValueAtTime(freq, t);
     if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq+slide), t+dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t+dur);
-    o.connect(g).connect(ac.destination); o.start(t); o.stop(t+dur);
+    o.connect(g).connect(sfxOut); o.start(t); o.stop(t+dur);
   } catch(e) {}
 }
 const buzz = ms => { try { if (!save.mute && navigator.vibrate) navigator.vibrate(ms); } catch(e) {} };
@@ -188,7 +317,7 @@ function tap() {
   if (b.fly) return;
   G.started = true;
   b.vx = -Math.sin(b.ang)*b.dir*FLY; b.vy = Math.cos(b.ang)*b.dir*FLY;
-  b.fly = true; b.t = 0;
+  b.fly = true; b.t = 0; b.hits = 0;
   beep(220, .14, "triangle", .14, 260);
 }
 
@@ -228,10 +357,16 @@ function update(dt) {
 
   if (b.fly) {
     b.t += dt; b.x += b.vx*dt; b.y += b.vy*dt;
-    if (b.x < 8 || b.x > W-8) { b.x = Math.max(8, Math.min(W-8, b.x)); b.vx *= -1; beep(180, .05, "square", .06); }
+    if (b.x < 8 || b.x > W-8) { b.x = Math.max(8, Math.min(W-8, b.x)); b.vx *= -1;
+      b.hits = (b.hits || 0) + 1;
+      if (b.hits > MAX_BOUNCES) return die("Trop de ricochets");
+      beep(200 * Math.pow(1.09, b.hits), .07, "triangle", .16); burst(b.x, b.y, "#ffffff", 5, 90);
+      texts.push({x:b.x, y:b.y - 14, s:b.hits + "/" + MAX_BOUNCES, life:.7});
+    }
+    while (G.anchors[G.anchors.length-1].y > b.y - 900) addAnchor(); // toujours des étoiles devant
     for (const a of G.anchors)
       if (a.i > G.cur && a.life !== 0 && Math.hypot(b.x-a.x, b.y-a.y) < a.R) { capture(a); break; }
-    if (b.fly && b.t > 1.5) return die("Perdu dans le vide");
+    if (b.fly && b.t > 10) return die("Perdu dans le vide");
   } else {
     const a = anchorAt(G.cur);
     const speed = Math.min(235, 140 + G.cur*2.4);
@@ -267,13 +402,7 @@ function update(dt) {
     const gap = G.voidY - b.y;
     beat -= dt;
     if (gap < 130 && beat <= 0) { beep(70,.14,"sine",.3); beat = .25 + Math.max(0,gap)/300; }
-    tune -= dt;
-    if (tune <= 0) { // petite musique qui accélère avec le combo
-      const n = [0,2,4,7,4,2,5,4][G.step = ((G.step || 0)+1) % 8];
-      beep(NOTES[n]/(Math.floor(G.cur/25)%2 ? 1.5 : 2), .28, "triangle", .045);
-      tune = .34 - Math.min(G.combo,8)*.015;
-    }
-    G.voidY -= Math.min(72, 16 + G.cur*1.2)*dt;
+    G.voidY -= Math.min(VOID_MAX, 16 + G.cur*VOID_UP)*dt; // plus rapide : les ricochets aident beaucoup
     G.voidY = Math.min(G.voidY, G.camY + H*1.1);
   }
   let target = anchorAt(G.cur).y - H*.68;
@@ -320,7 +449,10 @@ function show(name) {
   $("hud").hidden = name === "menu" || name === "over";
   if (name === "menu") renderMenu();
 }
-function start(mode) { newGame(mode); show("play"); }
+function start(mode) {
+  newGame(mode); show("play");
+  if (!save.mute) try { audio(); music.restart(); } catch(e) {}
+}
 function renderMenu() {
   const d = save.day === today() ? save.dayBest : 0;
   $("records").textContent = "Record : "+save.best+" · Défi : "+d+" · ◆ "+save.shards;
@@ -341,9 +473,11 @@ $("daily").onclick = () => start("daily");
 $("again").onclick = () => start(G.mode);
 $("home").onclick = $("quit").onclick = () => { newGame("free"); show("menu"); };
 $("pause").onclick = () => show("paused");
-$("resume").onclick = () => show("play");
+$("resume").onclick = () => { show("play"); if (!save.mute) try { audio(); } catch(e) {} };
 const muteLabel = () => { $("mute").textContent = save.mute ? "✕" : "♪"; };
-$("mute").onclick = () => { save.mute = !save.mute; persist(); muteLabel(); };
+$("mute").onclick = () => { save.mute = !save.mute; persist(); muteLabel();
+  try { if (!save.mute) audio(); else if (ac) ac.suspend(); } catch(e) {}
+};
 
 addEventListener("pointerdown", e => {
   if (e.target.closest("button")) return;
@@ -357,7 +491,9 @@ addEventListener("keydown", e => {
   }
   if (e.code === "Escape") { if (screen === "play") show("paused"); else if (screen === "paused") show("play"); }
 });
-document.addEventListener("visibilitychange", () => { if (document.hidden && screen === "play") show("paused"); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && screen === "play") show("paused");
+  if (ac) { if (document.hidden) ac.suspend(); else if (!save.mute) ac.resume(); }
+});
 
 /* ---------- rendu ---------- */
 const dust = Array.from({length:90}, () => ({x:Math.random(), y:Math.random(), d:.15 + Math.random()*.5}));
@@ -471,6 +607,7 @@ function frame(now) {
     shake = shake > .3 ? shake*Math.pow(.002, dt) : 0;
   }
   draw();
+  try { musicTick(); } catch(e) {}
   requestAnimationFrame(frame);
 }
 
@@ -486,6 +623,7 @@ window.frondePause = () => { if (screen === "play") show("paused"); if (ac) ac.s
 
 function boot(data) {
   resize(); muteLabel();
+  if (!save.mute) composeAll();
   if (data && data.G) { G = data.G; show("paused"); }
   else { newGame("free"); show("menu"); }
   requestAnimationFrame(frame);
