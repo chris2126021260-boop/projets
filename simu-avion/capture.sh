@@ -14,4 +14,5 @@ vol() { # nom, réglages JSON
 }
 vol cdg '{"ap":"LFPG","dep":"finale","av":"a388","cie":"Air France","q":1,"vue":"poursuite"}'; A=$?
 vol reunion '{"ap":"FMEE","dep":"piste","av":"b789","cie":"Air Austral","q":0,"vue":"cockpit"}'; B=$?
+[ -n "$GITHUB_ACTIONS" ] && echo "::notice title=Memoire Android::$(tr '\n' ';' < captures/memoire.txt | tr -s ' ')"
 exit $((A + B))
