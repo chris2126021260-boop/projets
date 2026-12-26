@@ -38,7 +38,8 @@ export class Alertes{
     const etats=[['pullup','PULL UP','r',T('pullup',m1p,.4)],['terrain','TERRAIN','r',T('terrain',m2)],['terrainpu','TERRAIN AHEAD','r',T('terrainpu',dv===2,1)],
       ['toolowterrain','TOO LOW TERRAIN','a',T('toolowterrain',bas4&&!volA&&ias>=(trainB?159:190))],['toolowgear','TOO LOW GEAR','a',T('toolowgear',bas4&&!trainB&&(volA||ias<190))],['toolowflaps','TOO LOW FLAPS','a',T('toolowflaps',bas4&&trainB&&!volA&&ias<159)],
       ['sinkrate','SINK RATE','a',T('sinkrate',m1)],['dontsink',"DON'T SINK",'a',T('dontsink',m3)],['terrainahead','TERRAIN AHEAD','a',T('terrainahead',dv===1,2)],['glideslope','GLIDE SLOPE','a',T('glideslope',m5)]];
-    const gp=etats.find(e=>e[3]);if(gp){const[k,n,c]=gp;L.push([n,c]);
+    const gp=v.ils?.champ?null:etats.find(e=>e[3]); // atterrissage en campagne : l'équipage coupe l'alarme de proximité du sol
+    if(gp){const[k,n,c]=gp;L.push([n,c]);
       if(k==='pullup'||k==='terrainpu')this.dire(k,k==='pullup'?1.5:3,0);else if(k==='terrain'){const e=this.et.terrain;if(e.val===null||atterro)this.voix(k,ra,0);else if(e.t>2.6)this.dire('pullup',1.5,0)}else this.voix(k,k==='sinkrate'?ra/-fpm:k==='glideslope'?1/pt:ra,k==='glideslope'?3:1)}
     // Boeing : inclinaison (cette voix n'existe pas sur les A320, A330 et A340)
     if(T('bankangle',!A&&vol&&ra>5&&abs(v.inc)>(ra<150?10+ra*.17:36),.5)){L.push(['BANK ANGLE','a']);this.voix('bankangle',1/abs(v.inc),2)}

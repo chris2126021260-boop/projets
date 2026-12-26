@@ -7,7 +7,7 @@ Simulateur de vol pour téléphone Android, jouable aussi dans un navigateur. Il
 - 1 252 compagnies, avec leurs noms et leurs couleurs. Les dessins de dérive sont originaux ; ce ne sont pas les logos officiels.
 - Voix du poste de pilotage : STALL, SINK RATE, PULL UP, TOO LOW GEAR, MINIMUMS, 100, 50, RETARD…
 - Écrans PFD, ND, moteurs et systèmes, dans le style Airbus ou Boeing.
-- Train, volets, aérofreins, inverseurs, ILS, pilote automatique, atterrissage automatique, pannes, météo, nuit, et une note à chaque atterrissage.
+- Train, volets, aérofreins, inverseurs, ILS, pilote automatique, atterrissage automatique, pannes, météo, nuit, atterrissage dans un champ et évacuation.
 
 ## Installer sur Android
 
@@ -45,6 +45,10 @@ Puis ouvre `http://localhost:8000`.
 Pose le pouce sur le joystick : son socle reste en place tant que le doigt est dedans, puis le suit au-delà. Partout ailleurs, le doigt tourne la caméra. La réponse des commandes (douce, normale, vive) se règle dans le menu pause. Le jeu s'affiche toujours en largeur. Un réglage permet de tout piloter avec un seul joystick. Les instruments complets sont dans la vue cockpit.
 
 **Premier atterrissage :** choisis « En approche, 25 km », puis « Voler ». Le pilote automatique capte la piste et se pose ; sors les volets et le train en chemin. Pour te poser toi-même, choisis « En finale ».
+
+## Panne moteur et atterrissage dans un champ
+
+Choisis une panne dans « Conditions », ou coupe un moteur dans le menu pause. Un bouton rouge propose alors de se poser dans un champ : le jeu cherche un terrain plat sans maison, arbre ni eau, le marque en orange et guide l'avion comme vers une piste. Le pilote automatique sait s'y poser. Le même bouton est dans le menu pause, sans panne. Si le contact est trop fort, le train casse et l'avion glisse sur le ventre.
 
 ## Évacuation
 
