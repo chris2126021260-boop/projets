@@ -46,7 +46,7 @@ jobs:
   apk:
     needs: donnees
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -66,19 +66,23 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.13" }
-      - run: gradle :app:assembleDebug --no-daemon && mv app/build/outputs/apk/debug/app-debug.apk ../plein-ciel.apk && rm -rf app/build app/src/main/assets && ls -l ../plein-ciel.apk
+      - run: gradle :app:assembleDebug --no-daemon && mv app/build/outputs/apk/debug/app-debug.apk ../plein-ciel.apk && mv ecran/build/outputs/apk/debug/ecran-debug.apk ../plein-ciel-ecran.apk && rm -rf app/build ecran/build app/src/main/assets && ls -l ../plein-ciel*.apk
         working-directory: simu-avion/android
       - uses: actions/upload-artifact@v4
         with:
           name: plein-ciel-apk
           path: simu-avion/plein-ciel.apk
           compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plein-ciel-ecran-apk
+          path: simu-avion/plein-ciel-ecran.apk
       - name: Accélération de l'émulateur
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Essai sur Android 14
-        timeout-minutes: 35
+        timeout-minutes: 45
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -101,4 +105,4 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release view plein-ciel >/dev/null 2>&1 || gh release create plein-ciel --title "Plein Ciel" --notes "Dernière version de l'APK de Plein Ciel, simulateur de vol hors ligne pour Android."
-          gh release upload plein-ciel simu-avion/plein-ciel.apk --clobber
+          gh release upload plein-ciel simu-avion/plein-ciel.apk simu-avion/plein-ciel-ecran.apk --clobber

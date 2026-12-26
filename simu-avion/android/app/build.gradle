@@ -31,4 +31,11 @@ def copyGame = tasks.register("copyGame", Sync) {
     from rootProject.file("../jeu")
     into layout.projectDirectory.dir("src/main/assets/jeu")
 }
-preBuild.dependsOn copyGame
+// la petite application du projecteur voyage dans celle du téléphone, qui la donne au projecteur par le Wi-Fi
+def copyEcran = tasks.register("copyEcran", Copy) {
+    dependsOn ":ecran:assembleDebug"
+    from project(":ecran").layout.buildDirectory.file("outputs/apk/debug/ecran-debug.apk")
+    into layout.projectDirectory.dir("src/main/assets")
+    rename { "plein-ciel-ecran.apk" }
+}
+preBuild.dependsOn copyGame, copyEcran

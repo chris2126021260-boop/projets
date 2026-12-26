@@ -31,4 +31,8 @@ export function brancher(J){
     for(const[k,x]of M)if(t-x>5000){M.delete(k);lache()}relie();if(ws?.readyState===1)ws.send('');if(infos?.local&&!M.size)fetch('/infos').then(r=>r.json()).then(i=>{infos=i;dessine()}).catch(()=>{})},1000);
   // sur le navigateur d'une télé, le son et le plein écran attendent un appui sur la télécommande de la télé
   if(!/PleinCiel/.test(navigator.userAgent)){const s=document.createElement('p');s.id='ok';s.textContent='Appuie sur OK sur la télécommande de la télé pour le son et le plein écran.';$('#app').append(s);const f=()=>{J.son();document.documentElement.requestFullscreen?.().catch(()=>{});s.remove();removeEventListener('keydown',f);removeEventListener('pointerdown',f)};addEventListener('keydown',f);addEventListener('pointerdown',f)}
+  /* ---- son du jeu envoyé au projecteur relié directement (l'application du téléphone le transmet) ---- */
+  let relais=null;globalThis.simuSon=async on=>{const s=J.sortie;s.ouvrir();const x=s.x;if(!x)return;
+    if(on&&!relais)try{await x.audioWorklet.addModule(new URL('./micro.js',import.meta.url));relais=new AudioWorkletNode(x,'relais',{channelCount:2,channelCountMode:'explicit',outputChannelCount:[2]});relais.connect(x.destination);const w=new Worker(new URL('./envoi.js',import.meta.url)),c=new MessageChannel();relais.port.postMessage(0,[c.port1]);w.postMessage(`ws://${location.host}/son?${Math.round(x.sampleRate)}`,[c.port2])}catch(e){console.log('son du projecteur : '+e);return}
+    s.out.disconnect();s.out.connect(on?relais:x.destination)};if(new URLSearchParams(location.search).has('son'))simuSon(true);
   relier()}

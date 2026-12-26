@@ -38,6 +38,11 @@ final class Serveur {
         InputStream ouvrir(String chemin) throws IOException;
     }
 
+    /** Reçoit le son du jeu (16 bits stéréo) quand un projecteur est relié. */
+    interface Son {
+        void recevoir(int hz, byte[] c);
+    }
+
     private static final String LETTRES = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int MAX_MESSAGE = 1 << 20, MAX_LIENS = 24;
 
@@ -50,6 +55,7 @@ final class Serveur {
     private final Map<Integer, Lien> manettes = new ConcurrentHashMap<>();
     private final AtomicInteger suivant = new AtomicInteger(), ouverts = new AtomicInteger();
     private Lien tele;
+    volatile Son son;
 
     Serveur(Fichiers fichiers, File appli, boolean partage, int... ports) throws IOException {
         this.fichiers = fichiers;
@@ -156,6 +162,26 @@ final class Serveur {
             if (chemin.equals("/ws")) {
                 lien = true;
                 brancher(s, e, o, h, args, local);
+            } else if (chemin.equals("/son") && local && son != null) {
+                if (!accepter(o, h)) return;
+                int hz = Integer.parseInt(args.replaceAll("\\D", ""));
+                DataInputStream d = new DataInputStream(e);
+                s.setSoTimeout(0);
+                Lien l = new Lien(s, o, 10);
+                for (byte[] c; (c = lireOctets(d, l)) != null; ) {
+                    Son r = son;
+                    if (r != null && c.length > 0) r.recevoir(hz, c);
+                }
+            } else if (chemin.equals("/e") || chemin.equals("/plein-ciel-ecran.apk")) { // la petite application du projecteur
+                if (chemin.equals("/e")) tete(o, "302 Found", "text/plain", 0, "/plein-ciel-ecran.apk");
+                else {
+                    java.io.ByteArrayOutputStream t = new java.io.ByteArrayOutputStream();
+                    try (InputStream f = fichiers.ouvrir("/plein-ciel-ecran.apk")) {
+                        copier(f, t);
+                    }
+                    tete(o, "200 OK", "application/vnd.android.package-archive", t.size(), null);
+                    if (corps) t.writeTo(o);
+                }
             } else if (chemin.equals("/infos")) {
                 StringBuilder j = new StringBuilder("{\"port\":" + port() + ",\"local\":" + local + ",\"partage\":" + partage + ",\"ip\":[");
                 List<String> l = adresses();
@@ -233,17 +259,13 @@ final class Serveur {
 
     /* ---------- liaison télé / télécommande (WebSocket) ---------- */
 
-    private void brancher(Socket s, InputStream e, OutputStream o, Map<String, String> h, String args, boolean local) throws IOException {
+    /** Répond à une demande de WebSocket. Une page d'un autre site ne peut pas s'inviter. */
+    private static boolean accepter(OutputStream o, Map<String, String> h) throws IOException {
         String cle = h.get("sec-websocket-key"), origine = h.get("origin"), hote = h.get("host");
-        boolean ecran = args.equals("r=tele");
-        // une page d'un autre site ne peut pas s'inviter ; la télécommande doit connaître le code du QR
-        boolean ok = cle != null && hote != null && ("http://" + hote).equalsIgnoreCase(origine)
-                && (ecran ? local || partage : args.equals("r=m&c=" + code)) && ouverts.get() < MAX_LIENS;
-        if (!ok) {
+        if (cle == null || hote == null || !("http://" + hote).equalsIgnoreCase(origine)) {
             tete(o, "403 Forbidden", "text/plain", 0, null);
             o.flush();
-            fermer(s);
-            return;
+            return false;
         }
         String accepte;
         try {
@@ -253,6 +275,18 @@ final class Serveur {
         }
         o.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + accepte + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
         o.flush();
+        return true;
+    }
+
+    private void brancher(Socket s, InputStream e, OutputStream o, Map<String, String> h, String args, boolean local) throws IOException {
+        boolean ecran = args.equals("r=tele");
+        // la télécommande doit connaître le code du QR
+        boolean ok = (ecran ? local || partage : args.equals("r=m&c=" + code)) && ouverts.get() < MAX_LIENS;
+        if (!ok) h.clear();
+        if (!accepter(o, h)) {
+            fermer(s);
+            return;
+        }
         // chaque côté envoie un signe de vie toutes les secondes, mais une télé qui charge le décor peut se taire longtemps,
         // et avec elle la télécommande quand les deux tournent sur le même appareil
         boolean patient = ecran || local;
@@ -320,6 +354,11 @@ final class Serveur {
 
     /** Un message texte entier, "" pour un signe de vie, null à la fermeture. */
     private static String lire(DataInputStream d, Lien l) throws IOException {
+        byte[] c = lireOctets(d, l);
+        return c == null ? null : new String(c, StandardCharsets.UTF_8);
+    }
+
+    private static byte[] lireOctets(DataInputStream d, Lien l) throws IOException {
         byte[] tout = null;
         while (true) {
             int a = d.readUnsignedByte(), b = d.readUnsignedByte(), op = a & 15;
@@ -342,7 +381,7 @@ final class Serveur {
                 System.arraycopy(c, 0, t, tout.length, c.length);
                 c = t;
             }
-            if ((a & 128) != 0) return new String(c, StandardCharsets.UTF_8);
+            if ((a & 128) != 0) return c;
             tout = c;
         }
     }

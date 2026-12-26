@@ -5,11 +5,16 @@ import android.app.Presentation;
 import android.app.UiModeManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.content.pm.ApplicationInfo;
 import android.hardware.display.DisplayManager;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.Display;
@@ -31,7 +36,8 @@ import java.io.IOException;
 /**
  * Affiche le jeu, servi depuis les fichiers de l'application, sans Internet.
  * Sur une télé, ou avec « Jouer sur la télé », un petit serveur local relie la télé et le téléphone par le Wi-Fi de la maison.
- * Avec un vidéoprojecteur relié (Miracast ou câble HDMI), le téléphone calcule le jeu, l'affiche là-bas sans les touches, et garde les touches.
+ * Avec un vidéoprojecteur (application « Plein Ciel Écran », câble HDMI ou Miracast), le téléphone calcule le jeu, l'affiche là-bas
+ * sans les touches, et garde les touches.
  */
 public class MainActivity extends Activity {
     private static final String HOTE = "appassets.androidplatform.net";
@@ -44,6 +50,12 @@ public class MainActivity extends Activity {
     private DisplayManager ecrans;
     private DisplayManager.DisplayListener guet;
     private boolean partage;
+    /** Liaison directe avec l'application du projecteur. */
+    private Diffusion diffusion;
+    private boolean vers;
+    private int rates;
+    private WifiManager.WifiLock wifi;
+    private final Handler h = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle state) {
@@ -74,6 +86,7 @@ public class MainActivity extends Activity {
             relier(false, "/?tele=1");
             return;
         }
+        if (scanne(getIntent())) return;
         if (getIntent().getBooleanExtra("projeter", false)) {
             relier(true, "/m");
             return;
@@ -104,12 +117,19 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest q) {
                 String h = q.getUrl().getHost(), p = q.getUrl().getPath();
                 if (HOTE.equals(h) && "/tele".equals(p)) {
-                    relier(true, "/m");
+                    vers = false;
+                    relier(true, page());
                     return true;
                 }
                 if (ICI.equals(h) && "/quitter".equals(p)) {
                     couper();
                     web.loadUrl("https://" + HOTE + "/index.html");
+                    return true;
+                }
+                if (ICI.equals(h) && "/projecteur".equals(p)) { // celui de la dernière fois
+                    rates = 0;
+                    vers = true;
+                    diffuser();
                     return true;
                 }
                 if (ICI.equals(h) && "/ecran".equals(p)) {
@@ -139,7 +159,7 @@ public class MainActivity extends Activity {
     private void relier(boolean partage, String page) {
         new Thread(() -> {
             try {
-                Serveur s = new Serveur(p -> getAssets().open("jeu" + p), new File(getPackageCodePath()), partage, 8080, 8081, 8082, 0);
+                Serveur s = new Serveur(p -> getAssets().open(p.equals("/plein-ciel-ecran.apk") ? p.substring(1) : "jeu" + p), new File(getPackageCodePath()), partage, 8080, 8081, 8082, 0);
                 runOnUiThread(() -> {
                     couper();
                     if (isDestroyed()) {
@@ -150,7 +170,12 @@ public class MainActivity extends Activity {
                     this.partage = partage;
                     Log.i("PleinCiel", "serveur local, port " + s.port());
                     web.loadUrl("http://" + ICI + ":" + s.port() + page);
-                    projeter();
+                    s.son = (hz, c) -> {
+                        Diffusion d = diffusion;
+                        if (d != null) d.son(hz, c);
+                    };
+                    if (vers) diffuser();
+                    else projeter();
                 });
             } catch (IOException e) {
                 Log.e("PleinCiel", "serveur local", e);
@@ -158,7 +183,86 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    /** Le QR code du projecteur a été scanné : pleinciel://ecran?h=adresse&p=port&c=code */
+    private boolean scanne(Intent i) {
+        Uri u = i == null ? null : i.getData();
+        if (u == null || !"pleinciel".equals(u.getScheme())) return false;
+        String a = u.getQueryParameter("h"), p = u.getQueryParameter("p"), c = u.getQueryParameter("c");
+        // seulement un appareil de la maison
+        if (a == null || !a.matches("(10|192\\.168|172\\.(1[6-9]|2\\d|3[01]))(\\.\\d{1,3}){2,3}") || p == null || !p.matches("\\d{2,5}") || c == null || !c.matches("[A-Z0-9]{4,16}")) return false;
+        projecteur().edit().putString("h", a).putInt("p", Integer.parseInt(p)).putString("c", c).apply();
+        rates = 0;
+        vers = true;
+        if (serveur == null || !partage) relier(true, page());
+        else diffuser();
+        return true;
+    }
+
+    private SharedPreferences projecteur() {
+        return getSharedPreferences("projecteur", MODE_PRIVATE);
+    }
+
+    private String page() {
+        return vers ? "/m?v=1" : projecteur().contains("c") ? "/m?p=1" : "/m";
+    }
+
+    private void dire(String etat) {
+        web.evaluateJavascript("window.simuEcran && window.simuEcran('" + etat + "')", null);
+    }
+
+    /** Envoie le jeu au projecteur, et recommence un moment si la liaison se coupe. */
+    private void diffuser() {
+        h.removeCallbacks(encore);
+        if (serveur == null || !vers || isDestroyed()) return;
+        if (diffusion != null) {
+            Diffusion d = diffusion;
+            diffusion = null;
+            d.finir(false);
+        }
+        SharedPreferences p = projecteur();
+        dire("essai");
+        diffusion = new Diffusion(this, p.getString("h", ""), p.getInt("p", 0), p.getString("c", ""), new Diffusion.Suivi() {
+            @Override
+            public void pret(Diffusion d) {
+                if (d != diffusion) return;
+                rates = 0;
+                if (ecran != null) ecran.dismiss();
+                else projeter();
+                Log.i("PleinCiel", "projecteur relié");
+            }
+
+            @Override
+            public void fini(Diffusion d, boolean refus) {
+                if (d != diffusion) return;
+                diffusion = null;
+                son(false);
+                if (refus) vers = false;
+                dire(refus ? "refus" : ++rates > 4 && dehors == null || rates > 60 ? "absent" : "essai");
+                if (!refus && rates <= 60) h.postDelayed(encore, 2000);
+            }
+        });
+        if (wifi == null) {
+            WifiManager w = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+            if (w != null) wifi = w.createWifiLock(Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY : WifiManager.WIFI_MODE_FULL_HIGH_PERF, "pleinciel");
+        }
+        if (wifi != null && !wifi.isHeld()) wifi.acquire();
+    }
+
+    private final Runnable encore = this::diffuser;
+
+    /** Son du jeu : vers le projecteur, ou par la sortie habituelle. */
+    private void son(boolean loin) {
+        if (dehors != null) dehors.evaluateJavascript("window.simuSon && window.simuSon(" + loin + ")", null);
+    }
+
     private void couper() {
+        h.removeCallbacks(encore);
+        if (diffusion != null) {
+            Diffusion d = diffusion;
+            diffusion = null;
+            d.finir(false);
+        }
+        if (wifi != null && wifi.isHeld()) wifi.release();
         if (ecran != null) ecran.dismiss();
         if (dehors != null) dehors.destroy();
         dehors = null;
@@ -169,7 +273,8 @@ public class MainActivity extends Activity {
     /** Un vidéoprojecteur ou une télé est relié au téléphone : le jeu s'y affiche, le téléphone garde les touches. */
     private void projeter() {
         if (serveur == null || !partage || ecran != null || isDestroyed()) return;
-        Display[] l = ecrans.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
+        Display direct = diffusion == null ? null : diffusion.ecran();
+        Display[] l = vers ? direct == null ? new Display[0] : new Display[]{direct} : ecrans.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
         if (l.length == 0) return;
         boolean neuf = dehors == null;
         if (neuf) dehors = vue();
@@ -177,11 +282,11 @@ public class MainActivity extends Activity {
         p.getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
         p.setContentView(dehors);
         p.setOnDismissListener(d -> {
-            ecran = null;
+            if (ecran == p) ecran = null;
             if (dehors == null) return;
             if (dehors.getParent() != null) ((ViewGroup) dehors.getParent()).removeView(dehors);
             pause(dehors);
-            web.evaluateJavascript("window.simuEcran && window.simuEcran(false)", null);
+            if (!vers) dire("perdu");
             projeter();
         });
         try {
@@ -197,8 +302,9 @@ public class MainActivity extends Activity {
         ecran = p;
         Log.i("PleinCiel", "jeu sur l'écran relié : " + l[0].getName());
         dehors.onResume();
-        if (neuf) dehors.loadUrl("http://" + ICI + ":" + serveur.port() + "/?tele=1");
-        web.evaluateJavascript("window.simuEcran && window.simuEcran(true)", null);
+        if (neuf) dehors.loadUrl("http://" + ICI + ":" + serveur.port() + "/?tele=1" + (vers ? "&son=1" : ""));
+        else son(vers);
+        dire("ok");
     }
 
     private static void pause(WebView w) {
@@ -261,6 +367,12 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.simuRetour && window.simuRetour()", r -> {
             if (!"true".equals(r)) finish();
         });
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        scanne(i);
     }
 
     @Override

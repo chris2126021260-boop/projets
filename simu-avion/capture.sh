@@ -45,11 +45,32 @@ adb shell settings delete global overlay_display_devices; sleep 5; adb exec-out 
 adb shell settings put global overlay_display_devices 1280x720/213; sleep 6; adb exec-out screencap -p > captures/projecteur-retour.png
 [ "$(relie)" -ge 2 ] || { echo "écran non repris"; D=1; }
 adb logcat -d -s PleinCiel AndroidRuntime | tail -8; adb shell dumpsys meminfo $P | grep -E "TOTAL PSS"
+# liaison directe, comme en scannant le QR code du projecteur. Le PC (10.0.2.2) joue le projecteur.
+adb shell settings delete global overlay_display_devices; pip install -q --break-system-packages av pillow 2>/dev/null
+direct() {
+  rm -f captures/coupe; adb shell am force-stop $P; adb logcat -c
+  timeout 420 python3 outils/essai-ecran.py recoit 18095 ABCD2345 captures & local e=$!
+  sleep 1; adb shell "am start -W -a android.intent.action.VIEW -d 'pleinciel://ecran?h=10.0.2.2&p=18095&c=ABCD2345'"
+  for i in $(seq 20); do sleep 2; Q=$(adb logcat -d -s PleinCiel | grep -o "serveur local, port [0-9]*" | grep -o "[0-9]*$" | tail -1); [ -n "$Q" ] && break; done
+  sleep 10; adb forward tcp:18080 tcp:$Q && timeout 330 python3 outils/essai-tele.py 18080 "adb exec-out screencap -p > captures/direct-telephone.png; touch captures/coupe"; local r=$?
+  touch captures/coupe; wait $e || r=1; adb logcat -d -s PleinCiel AndroidRuntime | tail -15; return $r
+}
+# l'application du projecteur reçoit ce que le téléphone vient d'envoyer
+ecran() {
+  local E=fr.pleinciel.ecran; adb install -r plein-ciel-ecran.apk || return 1
+  adb shell am force-stop $P; adb logcat -c; adb shell am start -W -n $E/.EcranActivity; sleep 5
+  adb exec-out screencap -p > captures/ecran-qr.png
+  local l=$(adb logcat -d -s PleinCielEcran | grep -o "port [0-9]* code [A-Z0-9]*" | tail -1); set -- $l
+  adb forward tcp:18096 tcp:$2 && timeout 120 python3 outils/essai-ecran.py envoie 18096 $4 captures "adb exec-out screencap -p > captures/ecran-image.png; adb shell dumpsys meminfo $E | grep 'TOTAL PSS'"; local r=$?
+  adb logcat -d -s PleinCielEcran AndroidRuntime | tail -15
+  adb logcat -d -s PleinCielEcran | grep -q "images affichées" || r=1; return $r
+}
+direct && ecran; F=$?; rm -f captures/coupe captures/flux.pickle
 # petites images dans le journal, pour vérifier d'un coup d'œil
-pip install -q --break-system-packages pillow 2>/dev/null; python3 - <<'PY'
+python3 - <<'PY'
 import base64, glob, io
 from PIL import Image
-for f in sorted(glob.glob("captures/tele-*.png") + glob.glob("captures/projecteur-*.png")):
+for f in sorted(glob.glob("captures/tele-*.png") + glob.glob("captures/projecteur-*.png") + glob.glob("captures/direct-*.png") + glob.glob("captures/ecran-*.png")):
     i = Image.open(f).convert("RGB")
     i.thumbnail((720, 720))
     b = io.BytesIO()
@@ -57,4 +78,4 @@ for f in sorted(glob.glob("captures/tele-*.png") + glob.glob("captures/projecteu
     print("IMAGE", f, base64.b64encode(b.getvalue()).decode())
 PY
 [ -n "$GITHUB_ACTIONS" ] && echo "::notice title=Memoire Android::$(tr '\n' ';' < captures/memoire.txt | tr -s ' ')"
-exit $((A + B + C + D))
+exit $((A + B + C + D + F))
