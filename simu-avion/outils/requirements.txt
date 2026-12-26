@@ -6,3 +6,5 @@ requests
 duckdb
 pyarrow
 shapely
+pyproj
+py7zr

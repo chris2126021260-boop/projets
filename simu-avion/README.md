@@ -7,11 +7,12 @@ Simulateur de vol pour téléphone Android, jouable aussi dans un navigateur. Il
 - 1 252 compagnies, avec leurs noms et leurs couleurs. Les dessins de dérive sont originaux ; ce ne sont pas les logos officiels.
 - Voix du poste de pilotage : STALL, SINK RATE, PULL UP, TOO LOW GEAR, MINIMUMS, 100, 50, RETARD…
 - Écrans PFD, ND, moteurs et systèmes, dans le style Airbus ou Boeing.
+- Balade à pied ou en voiture : rues, bâtiments et relief réels de La Réunion, de Maurice et du Haut-Rhin, et intérieur des terminaux partout dans le monde.
 - Train, volets, aérofreins, inverseurs, ILS, pilote automatique, atterrissage automatique, pannes, météo, nuit, atterrissage d'urgence au plus près (eau, champ ou piste), évacuation, et un personnage à contrôler à pied.
 
 ## Installer sur Android
 
-Télécharge `plein-ciel.apk` (environ 1 Go) dans la [page des versions](https://github.com/chris2126021260-boop/projets/releases/tag/plein-ciel), ouvre-le et accepte l'installation. Il faut Android 8.1 ou plus récent.
+Télécharge `plein-ciel.apk` (environ 1,6 Go) dans la [page des versions](https://github.com/chris2126021260-boop/projets/releases/tag/plein-ciel), ouvre-le et accepte l'installation. Il faut Android 8.1 ou plus récent.
 
 ## Jouer dans un navigateur
 
@@ -19,6 +20,8 @@ Télécharge `plein-ciel.apk` (environ 1 Go) dans la [page des versions](https:/
 cd simu-avion/outils
 pip install -r requirements.txt
 python monde.py && python grands.py   # relief et images du monde, environ 1 Go, plusieurs heures
+python villes.py                      # facultatif : rues et bâtiments des trois régions
+python photos.py reunion 0/1 && python photos.py hautrhin 0/1   # facultatif : leurs photos aériennes, environ 400 Mo
 python paquets.py ../jeu/donnees/paquets   # facultatif : version en ligne allégée
 cd ../jeu && python -m http.server
 ```
@@ -37,6 +40,12 @@ La télé montre le jeu sans les touches. Le téléphone devient la télécomman
 Pour installer l'application sur la télé sans clé USB : « Télé, projecteur » sur le téléphone, puis ouvre sur la télé l'adresse affichée en remplaçant `/e` par `/appli`.
 
 Si le téléphone se coupe, le jeu se met en pause et le QR code revient. Le code change à chaque ouverture du jeu, et une télécommande sans le bon code est refusée. Le serveur ne tourne que pendant le mode télé.
+
+## Se balader
+
+Onglet « Balade » du menu : choisis un lieu ou cherche une rue, ou entre dans le terminal de l'aéroport choisi. Le bouton VOITURE en fait venir une ; on peut aussi monter dans une voiture garée. Devant une porte d'embarquement, EMBARQUER lance le vol.
+
+L'emplacement, la forme au sol et le nom des rues viennent des cartes. Les hauteurs sont mesurées quand la source les donne, estimées sinon. Les façades sont dessinées dans le style de la région, ce ne sont pas des photos. L'intérieur des terminaux suit leur contour réel, mais son aménagement est imaginé.
 
 ## Commandes
 
@@ -122,6 +131,8 @@ Code sous licence MIT. Données et composants :
 - Relief : [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen ; SRTM, GMTED2010, ETOPO1 et autres).
 - Aéroports et pistes : [OurAirports](https://ourairports.com/data/), domaine public.
 - Voies de circulation et bâtiments : © les contributeurs d'OpenStreetMap et Overture Maps Foundation, ODbL.
+- Rues et bâtiments de La Réunion et du Haut-Rhin, relief fin et photos aériennes : IGN (BD TOPO, RGE ALTI, BD ORTHO), Licence Ouverte 2.0.
+- Hauteur des bâtiments à Maurice : Google Open Buildings 2.5D Temporal, CC BY 4.0.
 - Compagnies : [OpenFlights](https://openflights.org/data), ODbL.
 - Voix : modèle [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), Apache 2.0.
 - Rendu : [three.js](https://threejs.org), MIT.
