@@ -25,6 +25,17 @@ cd ../jeu && python -m http.server
 
 Puis ouvre `http://localhost:8000`.
 
+## Jouer sur la télé
+
+La télé montre le jeu sans les touches. Le téléphone devient la télécommande : joysticks, gaz, boutons, menus, marche à pied. Les deux appareils doivent être sur le même Wi-Fi ; Internet n'est pas utilisé.
+
+- **Télé Android, Google TV ou Fire TV** : installe la même application sur la télé et ouvre-la. Elle affiche un QR code. Vise-le avec l'appareil photo du téléphone : la télécommande s'ouvre dans le navigateur, rien à installer (iPhone compris).
+- **Autre télé, ou ordinateur branché à la télé** : dans l'application du téléphone, touche « Jouer sur la télé », puis tape l'adresse affichée dans le navigateur de la télé. Le navigateur doit savoir afficher la 3D (WebGL 2), ce que beaucoup de télés ne font pas ou font lentement.
+
+Pour installer l'application sur la télé sans clé USB : « Jouer sur la télé » sur le téléphone, puis ouvre l'adresse affichée suivie de `/appli` sur la télé.
+
+Si le téléphone se coupe, le jeu se met en pause et le QR code revient. Le code change à chaque ouverture du jeu, et une télécommande sans le bon code est refusée. Le serveur ne tourne que pendant le mode télé.
+
 ## Commandes
 
 | Au doigt | Au clavier | Effet |

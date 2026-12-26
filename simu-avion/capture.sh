@@ -22,5 +22,17 @@ essai() {
 }
 essai cdg '{"ap":"LFPG","dep":"finale","av":"a388","cie":"Air France","q":1,"vue":"poursuite"}'; A=$?
 essai reunion '{"ap":"FMEE","dep":"piste","av":"b789","cie":"Air Austral","q":0,"vue":"cockpit"}'; B=$?
+# mode télé : l'application sert le jeu, l'essai joue le rôle du téléphone
+tele() {
+  adb shell am force-stop $P; adb logcat -c
+  adb shell am start -W -n $P/.MainActivity --ez tele true
+  for i in $(seq 20); do sleep 2; Q=$(adb logcat -d -s PleinCiel | grep -o "serveur local, port [0-9]*" | grep -o "[0-9]*$" | tail -1); [ -n "$Q" ] && break; done
+  [ -n "$Q" ] || { adb logcat -d -s PleinCiel AndroidRuntime | tail -30; return 1; }
+  sleep 15; adb exec-out screencap -p > captures/tele-qr.png
+  adb forward tcp:18080 tcp:$Q && timeout 200 python3 outils/essai-tele.py 18080 "adb exec-out screencap -p > captures/tele-vol.png"; local r=$?
+  adb logcat -d -s PleinCiel | tail -15; return $r
+}
+essaiTele() { tele || { adb shell dumpsys activity exit-info $P | grep -q "FontsProvider in dying proc" && echo "::warning::télé : services Google redémarrés, essai refait" && sleep 20 && tele; }; }
+essaiTele; C=$?
 [ -n "$GITHUB_ACTIONS" ] && echo "::notice title=Memoire Android::$(tr '\n' ';' < captures/memoire.txt | tr -s ' ')"
-exit $((A + B))
+exit $((A + B + C))

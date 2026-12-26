@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Télécommande Plein Ciel</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#0b1118">
+<link rel="stylesheet" href="style.css"></head><body class="manette">
+<div id="app">
+<div id="vue"><span>Glisse ici pour regarder autour</span></div>
+<div id="menu" hidden>
+ <header><b class="logo">Plein Ciel</b><nav id="onglets"></nav></header>
+ <section id="volet"></section>
+ <footer><div id="resume"></div><button id="voler">Voler</button></footer>
+</div>
+<div id="hud" hidden>
+ <div id="haut"></div><div id="fcu" hidden></div><div id="mini"></div><div id="alarme"></div>
+ <div id="zg" class="zone"><div class="joy"><b>▲</b><b>▼</b><b>◀</b><b>▶</b><i></i></div></div>
+ <div id="zd" class="zone"><div class="joy"><b>▲</b><b>▼</b><b>◀</b><b>▶</b><i></i></div></div>
+ <div id="gaz"><span id="gazv">0</span><i></i><em>GAZ</em><em>0</em><em>REV</em></div>
+ <div id="cmd"></div><div id="pied"></div><div id="msg"></div>
+</div>
+<div id="carte" hidden></div>
+<div id="charge" hidden><b class="logo">Plein Ciel</b><p id="etape"></p><div class="barre"><i></i></div></div>
+<div id="attente"><div><b class="logo">Plein Ciel</b><div id="dit"><p>Connexion à la télé…</p></div></div></div>
+</div>
+<script type="module" src="js/manette.js"></script></body></html>

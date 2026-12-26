@@ -1,6 +1,8 @@
 package fr.pleinciel.app;
 
 import android.app.Activity;
+import android.app.UiModeManager;
+import android.content.res.Configuration;
 import android.content.pm.ApplicationInfo;
 import android.net.Uri;
 import android.os.Bundle;
@@ -16,12 +18,18 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 
-/** Affiche le jeu, servi depuis les fichiers de l'application : aucune connexion n'est utilisée. */
+/**
+ * Affiche le jeu, servi depuis les fichiers de l'application, sans Internet.
+ * Sur une télé, ou avec « Jouer sur la télé », un petit serveur local relie la télé et le téléphone par le Wi-Fi de la maison.
+ */
 public class MainActivity extends Activity {
     private static final String HOTE = "appassets.androidplatform.net";
+    private static final String ICI = "127.0.0.1";
     private WebView web;
+    private Serveur serveur;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -41,12 +49,22 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {
-                return servir(q.getUrl());
+                return ICI.equals(q.getUrl().getHost()) && serveur != null ? null : servir(q.getUrl());
             }
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest q) {
-                return !HOTE.equals(q.getUrl().getHost());
+                String h = q.getUrl().getHost(), p = q.getUrl().getPath();
+                if (HOTE.equals(h) && "/tele".equals(p)) {
+                    relier(true, "/m");
+                    return true;
+                }
+                if (ICI.equals(h) && "/quitter".equals(p)) {
+                    couper();
+                    web.loadUrl("https://" + HOTE + "/index.html");
+                    return true;
+                }
+                return !HOTE.equals(h) && !ICI.equals(h);
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -58,8 +76,45 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         plein();
+        UiModeManager ui = (UiModeManager) getSystemService(UI_MODE_SERVICE);
+        if (ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION || getPackageManager().hasSystemFeature("android.software.leanback") || getIntent().getBooleanExtra("tele", false)) {
+            relier(false, "/?tele=1");
+            return;
+        }
         String essai = getIntent().getStringExtra("essai");
         web.loadUrl("https://" + HOTE + "/index.html" + (essai == null ? "" : "?essai=" + Uri.encode(essai)));
+    }
+
+    /** Démarre le serveur local puis ouvre la page. partage : la télé ouvrira le jeu dans son navigateur. */
+    private void relier(boolean partage, String page) {
+        new Thread(() -> {
+            try {
+                Serveur s = new Serveur(p -> getAssets().open("jeu" + p), new File(getPackageCodePath()), partage, 8080, 8081, 8082, 0);
+                runOnUiThread(() -> {
+                    couper();
+                    if (isDestroyed()) {
+                        s.fermer();
+                        return;
+                    }
+                    serveur = s;
+                    Log.i("PleinCiel", "serveur local, port " + s.port());
+                    web.loadUrl("http://" + ICI + ":" + s.port() + page);
+                });
+            } catch (IOException e) {
+                Log.e("PleinCiel", "serveur local", e);
+            }
+        }).start();
+    }
+
+    private void couper() {
+        if (serveur != null) serveur.fermer();
+        serveur = null;
+    }
+
+    @Override
+    protected void onDestroy() {
+        couper();
+        super.onDestroy();
     }
 
     private WebResourceResponse servir(Uri u) {
