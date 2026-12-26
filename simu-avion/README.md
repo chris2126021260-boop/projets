@@ -40,6 +40,7 @@ Puis ouvre `http://localhost:8000`.
 | Pilote auto | Z, T, I, N | Pilote auto, automanette, approche, navigation |
 | Vue, glisser, pincer | C | Changer de vue, regarder autour, zoomer |
 | Recentrer, ou deux touches rapides | | Remettre la caméra derrière l'avion |
+| Temps ×1 à ×20 | X | Accélérer le temps en vol |
 | DÉCOLLAGE AUTO, ATTERRISSAGE AUTO, SE GARER | H, J | Vol et roulage automatiques |
 | ÉVACUER L'AVION | | Évacuation, à l'arrêt au sol ou après un amerrissage |
 
@@ -52,6 +53,10 @@ Pose le pouce sur le joystick : son socle reste en place tant que le doigt est d
 - **DÉCOLLAGE AUTO** (touche H) : volets, gaz, rotation, train et volets rentrés, puis montée. Depuis une porte, l'avion est d'abord amené au début de la piste. Le frein ou les gaz arrêtent le décollage.
 - **ATTERRISSAGE AUTO** (touche H) : choisit la piste, contourne le relief, sort volets et train, se pose et freine. Avec une destination choisie dans le menu pause, l'avion y va et s'y pose. S'il n'y a pas de piste accessible, il rejoint l'aéroport suivant.
 - **SE GARER** (touche J), après l'atterrissage : l'avion roule par les voies de circulation jusqu'à une porte. « Passer » l'y amène tout de suite.
+
+- **Temps ×1** (touche X), en vol : ×2, ×4, ×8 puis ×20. Le temps redevient normal tout seul près du sol, avant l'atterrissage, sur une alarme ou quand le pilote automatique est coupé. Le soleil suit l'heure du vol.
+
+Le pilote automatique surveille son plan : trop haut, trop vite, mal aligné, piste dépassée ou trop courte devant, il remet les gaz, dit pourquoi et prépare un nouvel atterrissage. Sans place à portée, il monte, s'éloigne et continue de chercher. En cas de panne, si le joueur ne réagit pas en 9 secondes, il choisit un endroit et s'y pose.
 
 Bouger un joystick rend toujours la main.
 
