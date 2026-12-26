@@ -40,11 +40,20 @@ Puis ouvre `http://localhost:8000`.
 | Pilote auto | Z, T, I, N | Pilote auto, automanette, approche, navigation |
 | Vue, glisser, pincer | C | Changer de vue, regarder autour, zoomer |
 | Recentrer, ou deux touches rapides | | Remettre la caméra derrière l'avion |
+| DÉCOLLAGE AUTO, ATTERRISSAGE AUTO, SE GARER | H, J | Vol et roulage automatiques |
 | ÉVACUER L'AVION | | Évacuation, à l'arrêt au sol ou après un amerrissage |
 
 Pose le pouce sur le joystick : son socle reste en place tant que le doigt est dedans, puis le suit au-delà. Partout ailleurs, le doigt tourne la caméra. La réponse des commandes (douce, normale, vive) se règle dans le menu pause. Le jeu s'affiche toujours en largeur. Un réglage permet de tout piloter avec un seul joystick. Les instruments complets sont dans la vue cockpit.
 
-**Premier atterrissage :** choisis « En approche, 25 km », puis « Voler ». Le pilote automatique capte la piste et se pose ; sors les volets et le train en chemin. Pour te poser toi-même, choisis « En finale ».
+**Premier atterrissage :** choisis « En approche, 25 km », puis « Voler » et « ATTERRISSAGE AUTO ». Pour te poser toi-même, choisis « En finale ».
+
+## Vol automatique
+
+- **DÉCOLLAGE AUTO** (touche H) : volets, gaz, rotation, train et volets rentrés, puis montée. Depuis une porte, l'avion est d'abord amené au début de la piste. Le frein ou les gaz arrêtent le décollage.
+- **ATTERRISSAGE AUTO** (touche H) : choisit la piste, contourne le relief, sort volets et train, se pose et freine. Avec une destination choisie dans le menu pause, l'avion y va et s'y pose. S'il n'y a pas de piste accessible, il rejoint l'aéroport suivant.
+- **SE GARER** (touche J), après l'atterrissage : l'avion roule par les voies de circulation jusqu'à une porte. « Passer » l'y amène tout de suite.
+
+Bouger un joystick rend toujours la main.
 
 ## Atterrissage d'urgence au plus près
 
