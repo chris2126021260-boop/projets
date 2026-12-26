@@ -37,27 +37,30 @@ export class Perso{
     // ombre douce sous les pieds
     const n=64,d=new Uint8Array(n*n*4);for(let y=0;y<n;y++)for(let x=0;x<n;x++)d[(y*n+x)*4+3]=255*Math.pow(cl(1-hypot(x-31.5,y-31.5)/31),1.4);const t=new T.DataTexture(d,n,n);t.needsUpdate=true;const G=new T.PlaneGeometry(1.15,1.15).rotateX(-PI/2),m=new T.MeshBasicMaterial({map:t,color:'#000',transparent:true,opacity:.5,depthWrite:false});this.jet.push(t,G,m);this.om=new T.Mesh(G,m);sc.add(this.om);
     this.p=[0,0,0];this.vit=[0,0,0];this.cap=0;this.ph=0;this.al=0;this.sau=0;this.nage=0;this.pl=[];this.pasT=0;this.t=0;this.inc=0;
-    if(evac){for(const w of evac.voies)if(!w.aile)this.pl.push({X0:w.X0,sy:w.sy-.03,z:w.z,q:w.q,ang:w.ang,len:w.len,larg:1.05,rad:w.radeau,glisse:!w.radeau});
-      const l=evac.voies.filter(w=>!w.aile).sort((x,y)=>x.t0-y.t0||x.z-y.z),w=l[0]||evac.voies[0];this.t0=max(0,w.t0-evac.t-.6);if(w.aile){this.etat='libre';this.poser(w.b[0],w.b[1]+.05,w.b[2]);this.cap=v.cap*rad}else{this.R=this.pl[evac.voies.filter(x=>!x.aile).indexOf(w)];this.etat='porte';this.u=0;this.poser(w.X0-w.q*.05,w.sy,w.z);this.cap=v.cap*rad+w.q*PI/2}}
+    if(evac){this.etat='porte';this.R=null;const w=evac.portes.find(x=>!x.aile&&!x.feu&&!x.o.eteint)||evac.portes[0];this.w=w;this.seuil();this.cap=v.cap*rad+w.q*PI/2}
     else{const l=portes.filter(p=>!p.haut),p=l[0]||{xm:a.w/2,y:0,h:1.9,z:-a.L*.3,w:.9},sy=p.y-p.h/2+.03,q=-1,X0=q*(p.xm+.10),hs=(x,z)=>{const[X,,Z]=this.monter(x,0,z);return monde.sol(X,Z).h-v.pos[1]},H=max(.4,sy-hs(X0+q*8,p.z)),ang=.60,len=H/sin(ang);this.R={X0,sy,z:p.z,q,ang,len,larg:1.25,palier:1.1};this.pl.push(this.R);this.esc=escalier(this.R,1.3,this.jet);g.add(this.esc);
       const por=this.porte=new T.Mesh(new T.PlaneGeometry(p.w,p.h),new T.MeshStandardMaterial({color:'#0a0c0f',roughness:1,side:T.DoubleSide}));const c1=this.vol.coque(p.z-p.w/2),c2=this.vol.coque(p.z+p.w/2),fu=c1&&c2?atan2(c2[2]-c1[2],p.w):0;por.rotation.set(0,q*(PI/2-fu),0);const gi=new T.Group();gi.position.set(q*(p.xm+.05),p.y,p.z);gi.rotation.z=q*(p.inc||0);gi.add(por);this.jet.push(por.geometry,por.material);g.add(gi);this.porte=gi;this.etat='libre';this.t0=0;this.poser(X0+q*.5,sy,p.z);this.cap=v.cap*rad+q*PI/2}
     this.camAz=this.cap;this.solY=this.p[1]}
+  // debout sur le seuil de la porte, en attendant le toboggan
+  seuil(){const w=this.w,o=w.o;if(o&&!w.aile)this.poser(o.x-w.q*.2,o.y,o.z);else if(o)this.poser(o.x,o.y+.05,o.z-.6);else this.poser(w.por.parent.position.x+w.q*.5,w.por.parent.position.y-.4,w.por.parent.position.z)}
+  surT(o,s){const r=o.point(s,0,this._r??=[0,0,0,0]),O=this.evac.O;this.p=[r[0]+O[0],r[1]+O[1],r[2]+O[2]];return r[3]}
   // repère de l'avion → monde, et retour
   monter(x,y,z){const v=this.v;V.set(x,y,z).applyQuaternion(Q.set(...v.q));return[V.x+v.pos[0],V.y+v.pos[1],V.z+v.pos[2]]}
   descendre(P){const v=this.v;W.set(P[0]-v.pos[0],P[1]-v.pos[1],P[2]-v.pos[2]).applyQuaternion(Q.set(...v.q).invert());return W}
   poser(x,y,z){this.p=this.monter(x,y,z)}
   // hauteur du support le plus haut sous les pieds : sol, escalier, radeau, toboggan ou aile
   appui(P,marche){const s=this.monde.sol(P[0],P[2]);let h=s.h,t=s.t,r=null;if(t==='eau')h-=1.22;const l=this.descendre(P),x=l.x,y=l.y,z=l.z,v=this.v,lim=P[1]+marche+(t==='eau'?1.7:0),essai=(ly,n,R)=>{const H=this.monter(x,ly,z)[1];if(H<=lim&&H>h){h=H;t=n;r=R}};
-    if(abs(x)>this.a.S||abs(z)>this.a.L)return{h,t,r};for(const R of this.pl){const u=(x-R.X0)*R.q,L=cos(R.ang)*R.len+(R.palier||0);if(u>-.3&&u<L+.1&&abs(z-R.z)<R.larg/2+.05)essai(R.sy-max(0,u-(R.palier||0))*tan(R.ang),R.rad?'radeau':R.glisse?'toboggan':'metal',R)}
+    if(this.evac)for(const o of this.evac.tob){if(!o.ouvert||o.g<1)continue;const O=this.evac.O,y=o.dessus(P[0]-O[0],P[2]-O[2]);if(y!==null&&y+O[1]<=lim&&y+O[1]>h){h=y+O[1];t=o.radeau?'radeau':'toboggan';r=o;this.sU=o.sU}}if(abs(x)>this.a.S||abs(z)>this.a.L)return{h,t,r};for(const R of this.pl){const u=(x-R.X0)*R.q,L=cos(R.ang)*R.len+(R.palier||0);if(u>-.3&&u<L+.1&&abs(z-R.z)<R.larg/2+.05)essai(R.sy-max(0,u-(R.palier||0))*tan(R.ang),R.rad?'radeau':R.glisse?'toboggan':'metal',R)}
     const w=this.vol.aile(x,z);if(w!==null)essai(w,'metal',null);return{h,t,r}}
   // l'avion est solide : fuselage, train, moteurs
   avion(P){const l=this.descendre(P),v=this.v,a=this.a;let{x,y,z}=l,b=false;if(abs(z)>a.L||abs(x)>a.S)return;const c=this.vol.coque(z),bas=y,haut=y+1.75;if(c&&haut>c[1]+.1&&bas<c[0]-.2){const m=c[2]+.38,ya=(haut+bas)/2,ym=(c[0]+c[1])/2,k=max(.25,Math.sqrt(max(0,1-Math.pow(cl((haut<ym?haut-ym:bas>ym?bas-ym:0)/((c[0]-c[1])/2),-1,1),2)))),M=c[2]*k+.38;if(abs(x)<M){x=(x<0?-1:1)*M;b=true}}
     const rond=(X,Z,r,lz=r)=>{const dx=x-X,dz=(z-Z)*r/lz,d=hypot(dx,dz);if(d<r+.3){const k=(r+.3)/(d||.01);x=X+(d?dx:.01)*k;z=Z+dz*k*lz/r;b=true}};if(v.train>.5&&!v.casse&&bas<-a.gh+2.2){rond(0,v.zn,.35);for(const s of[-1,1])rond(s*v.xt,v.zm,.5,a.L>45?1.6:.7)}
     for(const m of this.moteurs)if(haut>m.y-a.nd/2&&bas<m.y+a.nd/2)rond(m.x,m.z+a.nl*.45,a.nd/2,a.nl*.55);if(b){const q=this.monter(x,y,z);P[0]=q[0];P[2]=q[2]}}
   // e : {x, y (avant positif), court, saut} ; az : direction de la caméra (rad)
-  maj(dt,e,az){this.t+=dt;const c=this.c,P=this.p,v=this.v;let n=min(1,hypot(e.x,e.y)),but=0,mode='sol';
-    if(this.etat==='porte'){this.t0-=dt;const w=this.R;this.poser(w.X0-w.q*.05,w.sy,w.z);this.solY=P[1];if(this.t0<=0){if(w.rad){this.etat='libre';this.poser(w.X0+w.q*.5,w.sy,w.z)}else{this.etat='glisse';this.u=0;this.vg=1.2;this.son?.plouf?.(.12)}}n=0}
-    if(this.etat==='glisse'){const w=this.R;this.vg+=dt*4.2;this.u+=this.vg*dt;const k=min(this.u,w.len);this.poser(w.X0+w.q*cos(w.ang)*k,w.sy-sin(w.ang)*k+.05,w.z);this.cap=v.cap*rad+w.q*PI/2;this.solY=P[1];mode='glisse';if(this.u>=w.len){this.etat='libre';this.vit=[sin(this.cap)*3,1.2,-cos(this.cap)*3];this.air=.1;this.son?.pas(false,1)}n=0}
+  maj(dt,e,az){this.t+=dt;if(this.elan>0){this.elan-=dt;if(hypot(e.x,e.y)>.3)this.elan=0;else{e={x:0,y:.8,court:0,saut:false};az=this.capE}}const c=this.c,v=this.v;let P=this.p,n=min(1,hypot(e.x,e.y)),but=0,mode='sol';
+    if(this.etat==='porte'){const E=this.evac;this.seuil();this.solY=P[1];n=0;if(E.pret){if(!this.R){const l=E.portes.filter(x=>x.o?x.o.ouvert:x.aile&&!x.feu),w=l.filter(x=>!x.aile).sort((x,y)=>x.o.t0-y.o.t0)[0]||l[0]||this.w;this.w=w;this.R=w.o||w;this.seuil();this.cap=w.aile?v.cap*rad+PI:v.cap*rad+w.q*PI/2}
+        const o=this.w.o;if(!o||E.t>4&&!o.ouvert)this.etat='libre';else if(o.g>=1){if(o.radeau||o.pente<.32){this.etat='libre';this.surT(o,.5);this.p[1]+=.05}else{this.etat='glisse';this.u=0;this.vg=1.2;this.son?.plouf?.(.12)}}}P=this.p}
+    if(this.etat==='glisse'){const w=this.R,th=this.surT(w,min(this.u,w.len));this.vg=cl(this.vg+(9.81*(sin(th)-.34*cos(th)))*dt,1.4,8);this.u+=this.vg*dt;P=this.p;P[1]+=.05;this.cap=atan2(w.d[0],-w.d[1]);this.solY=P[1];mode='glisse';if(this.u>=w.len){this.etat='libre';this.elan=1.9;this.capE=this.cap;this.vit=[sin(this.cap)*3,1.2,-cos(this.cap)*3];this.air=.1;this.son?.pas(false,1)}n=0}
     if(this.etat==='libre'){
       const S=this.appui(P,.55),au=P[1]<=S.h+.06,nage=S.t==='eau'&&P[1]<S.h+.35;this.nageur=nage;
       if(n>.05){but=az+atan2(e.x,e.y);this.cap+=tour(but-this.cap)*(1-exp(-dt*(nage?5:12)))}
@@ -68,7 +71,7 @@ export class Perso{
       const S2=this.appui(N,.55);P[0]=N[0];P[2]=N[2];
       this.vit[1]-=(nage&&this.vit[1]<=0?0:13)*dt;P[1]+=this.vit[1]*dt;
       if(S2.t==='eau'&&P[1]<S2.h+.05){if(!this.nage0&&this.vit[1]<-1.5)this.son?.plouf(.45);this.nage0=1;const y=S2.h+.05*sin(this.t*1.7);P[1]+=(y-P[1])*(1-exp(-dt*5));if(this.vit[1]<0)this.vit[1]*=exp(-dt*9)}
-      else if(P[1]<=S2.h||au&&this.vit[1]<=0&&P[1]-S2.h<.42){const mont=S2.h-P[1];P[1]=mont>.02?lerp(P[1],S2.h,1-exp(-dt*22)):S2.h;if(this.vit[1]<-6)this.son?.pas(false,1.2);this.vit[1]=0;this.air=0;this.nage0=0;if(S2.t==='toboggan'&&S2.r&&this.evac){const w=S2.r,l=this.descendre(P);this.etat='glisse';this.R=w;this.u=max(0,(l.x-w.X0)*w.q/cos(w.ang));this.vg=1.5}}
+      else if(P[1]<=S2.h||au&&this.vit[1]<=0&&P[1]-S2.h<.42){const mont=S2.h-P[1];P[1]=mont>.02?lerp(P[1],S2.h,1-exp(-dt*22)):S2.h;if(this.vit[1]<-6)this.son?.pas(false,1.2);this.vit[1]=0;this.air=0;this.nage0=0;if(S2.t==='toboggan'&&S2.r&&this.evac&&S2.r.pente>.32){this.etat='glisse';this.R=S2.r;this.u=max(0,this.sU);this.vg=1.5}}
       else this.air=(this.air||0)+dt;
       this.sousT=S2.t;this.solY+=(max(S2.t==='eau'?S2.h+1.22:S2.h,P[1]-6)-this.solY)*1;mode=nage||S2.t==='eau'&&P[1]<S2.h+.3?'nage':this.air>.12?'air':'sol'}
     this.anime(dt,mode);this.v0=hypot(this.vit[0],this.vit[2])}
