@@ -43,6 +43,18 @@ Le jeu s'affiche toujours en largeur. Un réglage permet de tout piloter avec un
 
 **Premier atterrissage :** choisis « En approche, 25 km », puis « Voler ». Le pilote automatique capte la piste et se pose ; sors les volets et le train en chemin. Pour te poser toi-même, choisis « En finale ».
 
+## Alarmes
+
+Chaque avion n'a que les alarmes de son modèle réel, avec les vrais seuils de l'alarme de proximité du sol.
+
+- **Airbus à commandes électriques :** en loi normale, l'avion ne peut pas décrocher et STALL ne sonne pas. En loi alternée (Réglages), elle peut sonner.
+- **Boeing :** le décrochage fait vibrer le manche, sans voix.
+- **Répétition :** une voix se dit une fois, puis se tait tant que la situation ne s'aggrave pas. PULL UP, STALL et RETARD se répètent.
+- **Sonnerie rouge :** toucher l'alarme à l'écran la coupe pour un feu moteur ou une erreur de configuration.
+- **Écouter les alarmes :** toutes sont dans Réglages.
+
+Les voix sont de synthèse et les sonneries recréées : aucun enregistrement d'Airbus ou de Boeing n'est inclus. Les seuils et la liste ont été vérifiés avec le projet libre [FlyByWire](https://github.com/flybywiresim/aircraft), sans reprendre son code.
+
 ## Limites
 
 - Les chasseurs, les hélicoptères et les avions Boeing d'avant 1947 n'y sont pas.
