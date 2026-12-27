@@ -58,7 +58,7 @@ export class Vol{
     let {mx,my}=this,py=this.pal; const phi=this.inc*rad,gros=cl((m-20000)/350000),[p,q,r]=this.w; const pa=this.pa.on; let pc,qc;
     if(pa){pc=this.cp;qc=this.cq}else{const pm=lerp(20,11,gros)*rad;pc=mx*abs(mx)*.55*pm+mx*.45*pm;const nM=V>60?min(6.5*rad,(1.5*G)/V+.012):4.5*rad;qc=my*(.45+.55*abs(my))*nM;
       if(abs(mx)<.03&&!this.sol){if(abs(this.inc)>(this.o.protec?33:60))pc=-sign(phi)*(abs(this.inc)-(this.o.protec?33:60))*.02;else if(this.o.aide&&abs(this.inc)<4)pc=-phi*.6}
-      if(this.o.protec&&!this.sol){if(abs(this.inc)>62&&sign(mx)===sign(phi))pc=0;const lim=as*.90;if(al>lim-.03)qc=min(qc,(lim-al)*1.4);if(this.ass>27&&qc>0)qc*=cl((31-this.ass)/4);if(this.ass<-13&&qc<0)qc*=cl((16+this.ass)/3);if(this.ias>this.vitesses().vmo+3)qc=max(qc,.008);if(al>lim-.012&&this.ra>30)this.gazCmd=1}
+      if((this.o.protec||this.garde)&&!this.sol){if(abs(this.inc)>(this.garde?48:62)&&sign(mx)===sign(phi))pc=0;const lim=as*.90;if(al>lim-.03)qc=min(qc,(lim-al)*1.4);if(this.ass>27&&qc>0)qc*=cl((31-this.ass)/4);if(this.ass<-13&&qc<0)qc*=cl((16+this.ass)/3);if(this.ias>this.vitesses().vmo+3)qc=max(qc,.008);if(al>lim-.012&&this.ra>30)this.gazCmd=1}
       if(!this.sol&&V>50){const f=cl(phi,-1.05,1.05);qc+=G/V*tan(f)*sin(f)*(abs(this.inc)<70?1:0)}}
     if(this.dec){const x=al-as;qc=min(qc,0)-cl(x*5,0,.35);pc=pc*.25+(this._ds??=random()>.5?1:-1)*cl(x*2.2,0,.35)*(1+.5*sin(this.t*2.1))}else this._ds=undefined;
     const kp=lerp(3.6,1.9,gros)*e*(this.dec?.4:1),kq=lerp(3.2,1.9,gros)*e; let dp=(pc*cl(e*1.2)-p)*kp,dq=cl((qc*cl(e*1.15)-q)*kq,-.5,.5);
@@ -100,14 +100,14 @@ export class Vol{
   // plus aucun moteur : l'avion plane
   get plane(){return this.panne.every(Boolean)||this.carb<=0||!!this.coupe}
   // urgence avec le pilote auto : il règle lui-même vitesse, volets et train
-  prepare(){const P=this.pa,E=this.E,i=this.ils,n=this.crans.length-1,V=this.vitesses();if(!E||this.sol||!i.via&&!E.face&&E.d<0)return;const pl=this.plane,d=(i.via?(i.reste??13000):E.d)*(i.ch&&!i.eau?(i.tot<16000?.58:.8):1),ok=c=>this.ias<this.crans[c].vfe*KT-(i.ch?2:4)*KT;
+  prepare(){const P=this.pa,E=this.E,i=this.ils,n=this.crans.length-1,V=this.vitesses();if(!E||this.sol||!i.via&&!E.face&&E.d<0)return;const pl=this.plane,d=(i.via?(i.reste??13000):E.d)*(i.ch&&!i.eau?(i.tot<16000?.58:.8):i.pente>4.2?3.6/i.pente:1),ok=c=>this.ias<this.crans[c].vfe*KT-(i.ch?2:4)*KT;
     let c=pl?(d<9000?min(2,n):0):d<4200?n:d<7000?n-1:d<14000?min(2,n):0;if(pl&&d<2600&&this.ias>V.vapp*.98)c=n;if(c>this.cran&&ok(this.cran+1)&&abs(this.crans[this.cran].v-this.volets)<.05)this.cran++;
-    if(!this.casse)this.trainCmd=!i.eau&&d<(pl?2600:6500)?1:0;const v=c===n&&this.cran===n?V.vapp:V.vapp*(this.cran>=n-1?1.10:1.25),lo=i.pente>3.6?26000:16000,cib=d<lo?(c>this.cran?max(V.vls,min(v,this.crans[this.cran+1].vfe*KT-(i.ch?16:6)*KT)):v):P.vit;if(pl){P.vit=max(V.vls,this.cran?this.vs()*1.3:this.vs(0)*1.28);this.spoilCmd=d>600?cl((this.ias-P.vit-3)/10)*(E.gs>-.3||!P.gs?1:.4):0}else{P.vit+=cl(min(P.vit,cib)-P.vit,-.04,.04);const vf=d>700&&(P.gs==='GS'||i.ch)&&this.gazCmd<.08&&this.ias>P.vit+(this.spoilCmd===.6?3:10);if(vf&&!this.spoilCmd)this.spoilCmd=.6;else if(!vf&&this.spoilCmd===.6)this.spoilCmd=0;if(!this.arme&&d<9000)this.arme=true}}
+    if(!this.casse)this.trainCmd=!i.eau&&d<(pl?2600:6500)?1:0;const v=c===n&&this.cran===n?V.vapp:V.vapp*(this.cran>=n-1?1.10:1.25),lo=i.pente>3.6?26000:16000,cib=d<lo?(c>this.cran?max(V.vls,min(v,this.crans[this.cran+1].vfe*KT-(i.ch?16:6)*KT)):v):P.vit;if(pl){P.vit=max(V.vls,this.cran?this.vs()*1.3:this.vs(0)*1.34);this.spoilCmd=d>600?cl((this.ias-P.vit-3)/10)*(E.gs>-.3||!P.gs?1:.4):0}else{P.vit+=cl(min(P.vit,cib)-P.vit,-.04,.04);const vf=d>700&&(P.gs==='GS'||i.ch)&&this.gazCmd<.08&&this.ias>P.vit+(this.spoilCmd===.6?3:10);if(vf&&!this.spoilCmd)this.spoilCmd=.6;else if(!vf&&this.spoilCmd===.6)this.spoilCmd=0;if(!this.arme&&d<9000)this.arme=true}}
   pilote(dt){ const P=this.pa,E=this.ecartIls(),V=max(this.va,40);this.E=E;
     // freinage : pédales, autobrake
     let fr=this.frein;if(this.autofrein&&this.sol&&this.volé&&this.gaz<.2&&this.vsol>3){const cible=[0,1.7,3,5][this.autofrein],dec=-(this.accX||0);this.af=cl((this.af||.2)+(cible-dec)*dt*.35,0,1);fr=max(fr,this.af)}else this.af=.15;if(this.rto){if(!this.sol||this.gazCmd>.3)this.rto=false;else{fr=1;if(this.vsol<.5){this.rto=false;this.parc=true}}}this.freinage+=cl(fr-this.freinage,-dt*4,dt*3);
     this.accX=lerp(this.accX||0,((this.vsol-(this._vs??this.vsol))/dt),min(1,dt*3));this._vs=this.vsol;
-    if(P.on&&P.deco&&this.decolle(dt,V))return;
+    if(P.on&&P.deco&&this.decolle(dt,V))return;if(P.on&&this.redresse(V))return;
     if(P.thr){if(P.gs==='FLARE'||P.gs==='ROUL'){this.gazCmd=max(0,this.gazCmd-dt*.35)}else{const er=(P.vit-this.ias);const cib=cl(er*.12,-1.1,1.1);this.gazCmd=cl(this.gazCmd+(cib-(this.acc||0))*dt*.085,0,P.clb&&this.ra>5?.97:1)}}
     if(!P.on){this.cp=this.cq=0;this.cb=undefined;return}
     const ph=this.inc*rad;let bT=0;
@@ -119,6 +119,7 @@ export class Vol{
     // vertical
     let vT;const gam=asin(cl(this.vz/V,-1,1));
     if(P.gs==='GS'){vT=-this.vsol*tan(this.ils.pente*rad)+cl((E.hT-E.h)*(this.ils.ch?.17:.22),-4,4);const hf=8+max(0,-this.vz)*2.1*lerp(.9,1.25,cl(this.m/400000));if(this.ra<hf){P.gs='FLARE';this.evt?.('flare')}}
+    if(this.plane&&P.app&&!P.gs&&E&&!this.ils.via&&E.d<2500&&this.ra<9+max(0,-this.vz)*2.3)P.gs='FLARE';
     if(P.gs==='FLARE'){vT=-max(.55,.16*this.ra+.35);if(this.sol&&this.solT>.1)P.gs='ROUL'}
     if(!P.gs){if(P.vert==='VS')vT=P.vs;else{const lim=P.deco===4?cl((this.ias-P.vit+4)*1.6,.8,12):this.ias<this.vitesses().vls+4?0:cl((this.ias-P.vit*.93)*2.6,2,this.pos[1]>9000?8:15);vT=cl((P.alt-this.pos[1])*.11,-min(P.vite?17:12,max(5,this.ra*.03)),lim)}
       if(P.vert==='VS'&&sign(P.alt-this.pos[1])===sign(P.vs)&&abs(P.alt-this.pos[1])<max(40,abs(this.vz)*9)){P.vert='ALT'}}
@@ -139,6 +140,27 @@ export class Vol{
       if(this.ra>300&&this.pos[1]>D.h||this.pos[1]>P.alt-60){P.deco=4;P.thr=true}return true}
     const c=this.cran,vf=this.crans[c].vfe*KT-8*KT;if(this.pos[1]<this.solh.h+400&&this.ra<90){P.deco=3;return true}
     if(c){P.vit=min(S_.vert,vf);if(abs(this.crans[c].v-this.volets)<.02&&this.ias>min(this.vs(this.crans[c-1].v)*1.3,max(P.vit-6*KT,this.vs(this.crans[c-1].v)*1.16)))this.cran--}else if(this.volets<.02){P.vit=max(S_.vert,min(250*KT,S_.vmo*.85));P.deco=0;this.evt?.('decolle')}return false}
+  /* avion dans une position dangereuse (sur le dos, en piqué, trop cabré, décroché) : ailes à plat d'abord, puis le nez, puis le vol normal */
+  redresse(V){const P=this.pa,i=abs(this.inc),a=this.ass;if(this.sol||P.gs==='FLARE'||P.gs==='ROUL'||P.deco){this.red=0;return false}
+    if(!this.red){if(i<50&&a>-17&&a<27&&!(this.dec&&this.ra>40))return false;this.red=this.t||1;P.loc=P.gs=false;this.evt?.('redresse')}
+    const S_=this.vitesses(),ph=this.inc*rad,gam=asin(cl(this.vz/V,-1,1)),lent=this.ias<S_.vls*1.08;
+    if(i<18&&a>-7&&a<19&&!this.dec&&gam>-.05&&this.ias<S_.vmo){this.red=0;P.alt=max(P.alt,min(this.pos[1]+150,this.a.pl*FT));if(P.lat==='HDG'&&!P.app)P.cap=this.route;this.spoilCmd=0;return false}
+    this.cp=cl(-ph*1.4,-.42,.42);let q;const as=this.as*.84;
+    if(this.dec)q=-.06;else if(a>20)q=-.05;else if(i>72)q=a>5?-.03:.004;else{const n=min(2.3,.55*pow(this.ias/max(this.vs(),30),2));q=cl((.06-gam)*.9,-.03,max(.02,(n-1)*G/V))}
+    if(!this.dec&&this.alpha>as)q=min(q,(as-this.alpha)*1.1);this.cq=q+(i<65?G/V*tan(ph)*sin(ph)*.95:0);this.pal=0;
+    if(!this.plane)this.gazCmd=lent||a>15?1:gam<-.05&&this.ias>S_.vls*1.35?0:this.gazCmd;this.spoilCmd=!lent&&gam<-.12&&this.ias>S_.vmo*.82&&!this.cran?1:0;
+    if(this.cran&&this.ias>this.crans[this.cran].vfe*KT-4*KT)this.cran--;return true}
+  /* temps très accéléré : quand le pilote auto tient l'avion en croisière, en montée ou en descente, le même vol est calculé par grands pas */
+  get calme(){const P=this.pa;if(!P.on||!P.thr||P.deco||P.loc||P.gs||this.sol||this.cran||this.volets>.005||this.train>.005||this.trainCmd||this.spoil>.02||this.spoilCmd||this.plane||this.dec||this.red||this.revOn||abs(this.inc)>28||this.ra<600||P.vert==='VS'||abs(this.beta)>.05)return false;const V=this.vitesses();return this.ias>V.vls&&this.ias<V.vmo+2}
+  croise(dt){for(let k=Math.ceil(dt/.5-1e-9),d=dt/k;k--;)this.grand(d)}
+  grand(dt){const a=this.a,P=this.pa,m=this.masse(),at=this.atm,sg=at.r/1.225;this.t+=dt;this.turb=[0,0,0];const w=this.vent,A=this.vit.map((x,i)=>x-w[i]);let V=max(hypot(...A),40),c=atan2(A[0],-A[2]),g=asin(cl(A[1]/V,-1,1)),ph=this.inc*rad;
+    const cv=P.lat==='NAV'&&this.dest?n360(atan2(this.dest.x-this.pos[0],-(this.dest.z-this.pos[2]))/rad+(P.ev||0)):P.cap,bT=cl(d180(cv-this.route)*.028,-.44,.44);ph+=cl((bT-ph)*(1-exp(-dt)),-.09*dt,.09*dt);c+=G*tan(ph)/V*dt;
+    const S_=this.vitesses(),lim=this.ias<S_.vls+4?0:cl((this.ias-P.vit*.93)*2.6,2,this.pos[1]>9000?8:15),vT=cl((P.alt-this.pos[1])*.11,-min(P.vite?17:12,max(5,this.ra*.03)),lim),gT=asin(cl(vT/V,-.26,.35));g+=cl((gT-g)*(1-exp(-dt*.62)),-.045*dt,.045*dt);
+    const M=V/at.a,qd=.5*at.r*V*V,CL=m*G*cos(g)/(cos(ph)*qd*this.S),CD=this.cd0+this.K*CL*CL+(M>a.md+.012?14*pow(M-a.md-.012,2):0)+this.panne.reduce((s,x)=>s+(x?.0028*2/a.ne:0),0),D=qd*this.S*CD;
+    const f=a.prop?a.T*1000*min(1,58/max(V,30))*pow(sg,.85):a.T*1000*pow(sg,.74)*max(.35,1-(a.vieux?.32:.55)*M+.18*M*M);let n=0;for(const x of this.panne)if(!x)n++;const aV=cl((P.vit-this.ias)*.12,-1.1,1.1)/sqrt(sg),k=cl((D+m*G*sin(g)+m*aV)/(n*f),.0183,1),T=k*n*f,ac=(T-D)/m-G*sin(g);
+    V=max(40,V+ac*dt);const n1=18+82*pow(k,1/1.9);this.gaz=this.gazCmd=pow(cl((n1-28)/72),1/.78);let ff=0;for(let i=0;i<a.ne;i++){const x=this.panne[i];this.n1[i]=x?min(14,V*.09):n1;this.poussee[i]=x?0:k*f;ff+=x?0:k*f/1000*(.0098+.0075*M)*(a.vieux?1.6:1)+.00034*a.T}this.ff=ff;this.carb=max(0,this.carb-ff*dt);
+    const v0=this.vit,v1=[sin(c)*cos(g)*V+w[0],sin(g)*V+w[1],-cos(c)*cos(g)*V+w[2]];for(let i=0;i<3;i++)this.pos[i]+=(v0[i]+v1[i])*.5*dt;this.vit=v1;this.q=quat(c,g+(CL-this.cl0(0))/this.cla*cos(ph),ph);this.w=[0,0,0];this.CL=CL;this.LD=CL/CD;this.g=1/cos(ph);this.dist+=this.vsol*dt;this.air+=dt;this.acc=ac*sqrt(sg);this.accX=0;this.pal=0;this.cp=this.cq=0;
+    this.calc();this._ia=this.ias;this._vs=this.vsol}
   vlat(){const i=this.ils,ux=sin(i.cap*rad),uz=-cos(i.cap*rad);return this.vit[0]*-uz+this.vit[2]*ux}
   debranche(){const P=this.pa;P.on=P.vite=false;P.deco=0;this.dm=0;P.loc=P.gs=P.app=false;this.pal=0}
 }

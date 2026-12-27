@@ -24,7 +24,7 @@ export class Alertes{
     if(v.sol){this.dec=true;this.maxAlt=v.pos[1];if(v.vsol<20)this.dit={}}else{this.maxAlt=max(this.maxAlt,v.pos[1]);this.maxRa=max(this.maxRa,ra);if(ra>1500)this.dec=false}
     const vol=!v.sol&&!v.stick,E=v.E,pp=this.presAero(),atterro=volA&&trainB,axe=E&&E.face&&abs(E.loc)<3&&abs(E.gs)<1.2&&E.d>0;
     // mode 1 : taux de chute
-    const m1=vol&&ra>10&&ra<2450&&fpm<-964&&entre(fpm,[-5007,-964],[2450,10])>=ra,m1p=vol&&ra>10&&ra<2450&&fpm<-1482&&entre(fpm,[-7125,-1710,-1482],[2450,284,10])>=ra;
+    const gl=v.plane&&P.on&&v.ils?.ch,m1=vol&&!gl&&ra>10&&ra<2450&&fpm<-964&&entre(fpm,[-5007,-964],[2450,10])>=ra,m1p=vol&&!gl&&ra>10&&ra<2450&&fpm<-1482&&entre(fpm,[-7125,-1710,-1482],[2450,284,10])>=ra;
     // mode 2 : le relief monte vers l'avion
     const haut2=atterro||axe||this.dec?789:max(1650,min(2450,1650+8.9*(ias-220))),bas2=atterro?entre(fpm,[-1000,-400],[600,200]):30,m2=vol&&this.taux>2038&&ra>bas2&&ra<haut2&&entre(this.taux,[2038,3545,9800],[30,1220,2450])>=ra;
     // relief devant (base de données) : prudence vers 60 s, alarme vers 30 s ; il faut un vrai relief ; coupé près des pistes
@@ -32,7 +32,7 @@ export class Alertes{
     // mode 3 : l'avion redescend après le décollage
     const perte=(this.maxAlt-v.pos[1])/FT,m3=vol&&this.dec&&ra>30&&ra<1500&&fpm<0&&!atterro&&perte>8&&ra<entre(perte,[8,143],[30,1500]);
     // mode 4 : train ou volets oubliés
-    const m4=vol&&!this.dec&&ra>30&&!atterro,l4=trainB?min(volA?245:1000,entre(ias,[159,250],[245,1000])):min(volA?500:1000,entre(ias,[190,250],[500,1000])),bas4=m4&&ra<l4&&fpm<0;
+    const m4=vol&&!gl&&!this.dec&&ra>30&&!atterro,l4=trainB?min(volA?245:1000,entre(ias,[159,250],[245,1000])):min(volA?500:1000,entre(ias,[190,250],[500,1000])),bas4=m4&&ra<l4&&fpm<0;
     // mode 5 : sous le plan de descente (écart en points)
     const pt=E&&axe&&trainB&&ra<1000&&ra>30?-E.gs/.36:0,k5=ra<150?(150-ra)/100*1.4:0,m5=vol&&!P.gs&&pt>0&&abs(d180(v.cap-v.ils.cap))<45&&pt>1.3+k5;
     const etats=[['pullup','PULL UP','r',T('pullup',m1p,.4)],['terrain','TERRAIN','r',T('terrain',m2)],['terrainpu','TERRAIN AHEAD','r',T('terrainpu',dv===2,1)],

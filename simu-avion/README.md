@@ -63,7 +63,7 @@ L'emplacement, la forme au sol et le nom des rues viennent des cartes. Les haute
 | Pilote auto | Z, T, I, N | Pilote auto, automanette, approche, navigation |
 | Vue, glisser, pincer | C | Changer de vue, regarder autour, zoomer |
 | Recentrer, ou deux touches rapides | | Remettre la caméra derrière l'avion |
-| Temps ×1 à ×80 | X | Accélérer le temps en vol |
+| Temps ×1 à ×300 | X | Accélérer le temps en vol |
 | DÉCOLLAGE, ATTERRISSAGE auto, SE GARER | H, J | Vol et roulage automatiques |
 | DÉCOLLAGE, ATTERRISSAGE assisté | U | Tu pilotes, le jeu gère le reste |
 | ÉVACUER L'AVION | | Évacuation, à l'arrêt au sol ou après un amerrissage |
@@ -79,9 +79,13 @@ Pose le pouce sur le joystick : son socle reste en place tant que le doigt est d
 - **DÉCOLLAGE ASSISTÉ, ATTERRISSAGE ASSISTÉ** (touche U) : tu gardes les joysticks, le jeu règle les gaz, le train, les volets, les aérofreins, les inverseurs et les freins. À l'atterrissage, pilote vers le rond vert : il montre le chemin jusqu'à la piste. Si l'approche est ratée, le jeu remet les gaz et prépare un nouvel essai. ARRÊTER rend toutes les commandes.
 - **SE GARER** (touche J), après l'atterrissage : l'avion roule par les voies de circulation jusqu'à une porte. « Passer » l'y amène tout de suite.
 
-- **Temps ×1** (touche X), en vol : ×2, ×4, ×8, ×20, ×40 puis ×80. Le temps redevient normal tout seul près du sol, avant l'atterrissage, sur une alarme ou quand le pilote automatique est coupé. Le soleil suit l'heure du vol.
+- **Temps ×1** (touche X), en vol : ×2, ×4, ×8, ×20, ×40, ×80 puis ×300 (Paris–New York en 80 secondes environ). Il ralentit par paliers avant l'arrivée : le bouton montre alors les deux vitesses. Le temps redevient normal tout seul près du sol, avant l'atterrissage, sur une alarme ou quand le pilote automatique est coupé. Le soleil suit l'heure du vol.
 
 Avant de se poser, il compare toutes les approches possibles vers les pistes proches (directe, en S, virage court, petit tour), puis vole les plus courtes « en imagination » avec un double de l'avion : même poids, même vitesse, même vent, même relief, mêmes alarmes. Il garde la première qui se pose bien sans alarme. Tout se calcule sur le téléphone, sans Internet : c'est une recherche par simulation, pas un réseau de neurones.
+
+Le calcul tourne à part (`js/tete.js`), sans ralentir l'image. L'approche choisie est revérifiée avec plus de vent, puis toutes les 12 secondes pendant le vol. Sans aucun moteur, il calcule un vol plané, avec des spirales s'il est trop haut, vers une piste, un champ ou l'eau. Si l'avion est sur le dos ou en piqué, il le redresse d'abord. Si le carburant ne suffit pas, il prévoit une escale.
+
+En mode assisté, lâcher le joystick suffit pour que l'avion suive doucement le chemin et arrondisse. L'assistance choisit un chemin assez long pour perdre sa hauteur et sa vitesse, et remonte l'avion si une montagne arrive.
 
 Le pilote automatique surveille son plan : trop haut, trop vite, mal aligné, piste dépassée ou trop courte devant, il remet les gaz, dit pourquoi et prépare un nouvel atterrissage. Sans place à portée, il monte, s'éloigne et continue de chercher. En cas de panne, si le joueur ne réagit pas en 9 secondes, il choisit un endroit et s'y pose.
 

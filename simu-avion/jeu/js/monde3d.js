@@ -1,5 +1,5 @@
 // Rendu du monde : terrain, eau, pistes, villes, ciel, nuages, balisage.
-import * as T from '../lib/three.js'; import {construire,simplifier} from './modele.js'; import {parId} from './avions.js'; import {COMPAGNIES} from './compagnies.js'; import {isa} from './vol.js';
+import * as T from '../lib/three.js';import {ventA} from './air.js'; import {construire,simplifier} from './modele.js'; import {parId} from './avions.js'; import {COMPAGNIES} from './compagnies.js'; import {isa} from './vol.js';
 const {PI,sin,cos,tan,min,max,abs,floor,hypot,sqrt,exp,random}=Math,rad=PI/180,cl=(x,a=0,b=1)=>x<a?a:x>b?b:x,lerp=(a,b,t)=>a+(b-a)*t,ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
 export const U={uCam:{value:new T.Vector3()},uSun:{value:new T.Vector3(0,1,0)},uSunC:{value:new T.Color()},uAmb:{value:new T.Color()},uHor:{value:new T.Color()},uZen:{value:new T.Color()},uFog:{value:3e-5},uFogH:{value:2600},uT:{value:0},uNuit:{value:0},uBruit:{value:null},uPx:{value:800},uCouv:{value:0},uPh:{value:new T.Vector4()},uPhD:{value:new T.Vector3(0,0,-1)},uVm:{value:null},uVx:{value:new T.Vector4()},uVc:{value:new T.Vector2()},uVa:{value:0}};
 // cases de ville affichées : le décor de base s'y efface
@@ -113,16 +113,18 @@ export class Monde{
     if(old){this.scene.remove(old);old.traverse(o=>o.geometry?.dispose())}this.grp=g;this.scene.add(g); }
   // l'endroit le plus proche où se poser en urgence, sur la terre et sur l'eau, dans toutes les directions.
   // P : position ; ra : hauteur ; V : vitesse ; plane : aucun moteur ne pousse ; renvoie {eau, champ} (null si rien)
-  refuge(P,cap,ra,V,plane,sauf=[]){const R=this.region,b=R.boi,ab=R.arb,L=1700,rd=PI/180,pente=plane?5:ra>1500?4.5:3.5,tp=tan(pente*rd),r=V*V/(9.8*tan(22*rd)),lim=this.niv[2].W/2-6000,C={eau:[],champ:[]};
+  refuge(P,cap,ra,V,plane,sauf=[],nb=0){const R=this.region,b=R.boi,ab=R.arb,L=1700,rd=PI/180,pente=plane?5:ra>1500?4.5:3.5,tp=tan(pente*rd),r=V*V/(9.8*tan(22*rd)),lim=this.niv[2].W/2-6000,C={eau:[],champ:[]};
     for(let j=-30;j<30;j++){const t=j*6*rd,s=t<0?-1:1,arc=r*abs(t),c=cap*rd+t,u=sin(c),v=-cos(c),X0=P[0]+s*r*(cos(cap*rd)-cos(c)),Z0=P[2]+s*r*(sin(cap*rd)-sin(c));
       let libre=true;for(let q=1;libre&&q<=6;q++){const g=cap*rd+t*q/6;if(this.h(P[0]+s*r*(cos(cap*rd)-cos(g)),P[2]+s*r*(sin(cap*rd)-sin(g)))>P[1]-45)libre=false}if(!libre)continue;
       const hz=ra-arc*.075,D0=plane?hz/tp-300:max(4000,ra/tp+600);if(plane&&hz<150)continue;
-      for(let i=0;i<(plane?3:16);i++){const d=plane?D0*[1,1.06,.94][i]:D0+i*600,x=X0+u*d,z=Z0+v*d;if(abs(x)>lim||abs(z)>lim||sauf.some(e=>hypot(x-e.x,z-e.z)<1800))continue;
+      for(let i=0;i<(plane?nb?8:3:16);i++){const d=plane?D0*[1,1.06,.94,.84,.72,.58,.44,.3][i]:D0+i*600,x=X0+u*d,z=Z0+v*d;if(abs(x)>lim||abs(z)>lim||sauf.some(e=>hypot(x-e.x,z-e.z)<1800))continue;
         const eau=this.eau(x+u*300,z+v*300),l=eau?60:38;const H=[];let ok=true,e=0;for(let s=-100;ok&&s<=L;s+=75){const h=this.h(x+u*s,z+v*s);H.push(h);for(const q of[-l,0,l]){const X=x+u*s-v*q,Z=z+v*s+u*q;if(this.eau(X,Z)!==eau||this.dur(X,Z)||!eau&&(this.pres(X,Z)||this.villes?.bati(X,Z,30))){ok=false;break}e=max(e,abs(this.h(X,Z)-h))}}if(!ok)continue;
         const n=H.length-1,p=(H[n]-H[0])/(n*75);let m=0,k=0;H.forEach((h,i)=>{m=max(m,abs(h-H[0]-p*75*i));if(i)k=max(k,abs(h-H[i-1])/75)});if(eau?abs(p)>.004||m>3||e>3:abs(p)>.03||m>9||k>.05||e>4)continue;
         const alt=this.h(x+u*300,z+v*300);for(let s=300;ok&&s<d;s+=250){const h=this.h(x-u*s,z-v*s);if(h>alt+s*tp*.62-4||h>P[1]-40&&s<d-1500)ok=false}if(!ok)continue;
         C[eau?'eau':'champ'].push({x,z,alt,cap:((c/rd)%360+360)%360,L,pente:plane?Math.atan(max(.02,hz/(d+300)))/rd:pente,nom:eau?'eau':'champ',champ:true,eau,d:arc+d,n:arc+d+(eau?0:(m*.5+e+k*120+abs(p)*120)*220)})}}
     const sans=c=>{const u=sin(c.cap*rd),v=-cos(c.cap*rd),dans=(X,Z,g)=>{const s=(X-c.x)*u+(Z-c.z)*v,t=abs((X-c.x)*-v+(Z-c.z)*u);return s>-700&&s<L+150&&t<g};for(let i=0;i<b.length;i+=7)if(dans(b[i],b[i+2],60))return false;if(!c.eau)for(let i=0;i<ab.length;i+=4)if(dans(ab[i],ab[i+2],45))return false;return true},mieux=l=>l.sort((a,b)=>a.n-b.n).slice(0,300).find(sans)||null;
+    // nb : plusieurs endroits différents, pour que le pilote automatique les essaie en imagination
+    if(nb){const l=[];for(const k of['champ','eau']){let n=0;for(const c of C[k].sort((a,b)=>a.n-b.n).slice(0,160)){if(n>=nb)break;if(l.some(q=>hypot(q.x-c.x,q.z-c.z)<900&&abs(((q.cap-c.cap+540)%360)-180)<40)||!sans(c))continue;l.push(c);n++}}return l}
     return{eau:mieux(C.eau),champ:mieux(C.champ)}}
   // balises orange des deux côtés du champ choisi et colonne de lumière à l'entrée
   montrer(c){if(this.bal){this.scene.remove(this.bal);this.bal.geometry.dispose();this.bal.material.dispose();this.bal=null}if(!c)return;const u=sin(c.cap*PI/180),v=-cos(c.cap*PI/180),P=[],V=[],I=[];const quad=(x,z,l,h,a,ux,uz)=>{const y=this.h(x,z)-.3,b=P.length/3;P.push(x-ux*l,y,z-uz*l,x+ux*l,y,z+uz*l,x+ux*l,y+h,z+uz*l,x-ux*l,y+h,z-uz*l);V.push(0,a,0,a,1,a,1,a);I.push(b,b+1,b+2,b,b+2,b+3)};
@@ -170,5 +172,5 @@ export class Monde{
     if(this.grp)for(const o of this.grp.children){const t=o.userData.t;if(t){const d=max(0,hypot(o.position.x-P.x,P.y*.7,o.position.z-P.z)-t.r*.7);const s=t.k===0?(this.q<1?.55:1):1.4;let i=d<7000*s*(t.k?4:1)?0:d<16000*s*(t.k?4:1)?1:d<30000*s?2:3;i=min(i,t.idx.length-1);if(o.geometry.index!==t.idx[i])o.geometry.setIndex(t.idx[i])}else if(o.userData.b){o.visible=hypot(o.userData.b[0]-P.x,o.userData.b[1]-P.z,P.y)<(this.q<1?13000:24000)}}
     const pl=this.pl;pl.visible=M.pluie>0&&P.y<b;if(pl.visible&&v){const d=pl.userData.d,p=pl.geometry.attributes.position.array,V=v.vit;for(let i=0;i<d.length/3;i++){const k=i*3;d[k]=((d[k]-V[0]*dt)%60+60)%60;d[k+1]=((d[k+1]-(V[1]+9)*dt)%60+60)%60;d[k+2]=((d[k+2]-V[2]*dt)%60+60)%60;const x=d[k]-30,y=d[k+1]-30,z=d[k+2]-30,l=.022;p.set([x,y,z,x+V[0]*l,y+(V[1]+9)*l,z+V[2]*l],i*6)}pl.geometry.attributes.position.needsUpdate=true}
   }
-  env(){const w=this;return{sol:(x,z)=>w.sol(x,z),piste:(x,z)=>w.piste(x,z),obstacle:(P,f,a)=>w.obstacle(P,f,a),get turb(){return w.meteo.turb},get pluie(){return w.meteo.pluie},get cisaillement(){return w.cis||0},vent(P,t){const M=w.meteo,h=max(2,P[1]-(w._h||0)),k=min(1.6,.55+.18*Math.log10(h/2+1)*1.4);let x=M.vent[0]*k,y=0,z=M.vent[1]*k;if(M.cis&&w.mic){const dx=P[0]-w.mic[0],dz=P[2]-w.mic[1],d=hypot(dx,dz),R=1100;w.cis=d<R*1.6&&h<900?1:0;if(d<R*3){const o=16*(d/R)*exp(1-d/R)*exp(-h/500);x+=dx/(d||1)*o;z+=dz/(d||1)*o;y=-9*exp(-(d/R)*(d/R))*min(1,h/250)}}else w.cis=0;return[x,y,z]}}}
+  env(){const w=this;return{sol:(x,z)=>w.sol(x,z),piste:(x,z)=>w.piste(x,z),obstacle:(P,f,a)=>w.obstacle(P,f,a),get turb(){return w.meteo.turb},get pluie(){return w.meteo.pluie},get cisaillement(){return w.cis||0},vent:P=>ventA(w,w.meteo,w._h,w.mic,P)}}
 }
