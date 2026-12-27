@@ -8,6 +8,18 @@ adb install -r plein-ciel.apk || exit 1
 P=fr.pleinciel.app
 adb shell settings put secure immersive_mode_confirmations confirmed # pas de bulle d'aide sur les captures
 adb shell settings put global hide_error_dialogs 1 # ni de message sur une autre application
+# le projecteur ouvre seulement une page web : Chrome, sur le PC, joue son navigateur
+page() {
+  vivant; rm -f captures/vole; adb shell am force-stop $P; adb logcat -c; adb shell am start -W -n $P/.MainActivity --ez projeter true
+  for i in $(seq 20); do sleep 2; Q=$(adb logcat -d -s PleinCiel | grep -o "serveur local, port [0-9]*" | grep -o "[0-9]*$" | tail -1); [ -n "$Q" ] && break; done
+  sleep 3; adb exec-out screencap -p > captures/page-adresse.png; adb forward tcp:18080 tcp:$Q
+  timeout 420 python3 outils/essai-page.py 18080 captures & local e=$!
+  sleep 8; timeout 330 python3 outils/essai-tele.py 18080 "adb exec-out screencap -p > captures/page-telephone.png; touch captures/vole; sleep 45"; local r=$?
+  touch captures/vole; wait $e || r=1; adb logcat -d -s PleinCiel AndroidRuntime | tail -15; return $r
+}
+if [ "$1" = page ]; then # essai à part, le premier : son résultat se voit sans attendre les autres
+  pip install -q --break-system-packages playwright 2>/dev/null; page; G=$?; rm -f captures/vole; exit $G
+fi
 vol() { # nom, réglages JSON
   vivant
   adb shell am force-stop $P; adb logcat -c
@@ -74,16 +86,6 @@ ecran() {
   adb logcat -d -s PleinCielEcran | grep -q "images affichées" || r=1; return $r
 }
 direct && ecran; F=$?; rm -f captures/coupe captures/flux.pickle
-# le projecteur ouvre seulement une page web : Chrome, sur le PC, joue son navigateur
-page() {
-  vivant; rm -f captures/vole; adb shell am force-stop $P; adb logcat -c; adb shell am start -W -n $P/.MainActivity --ez projeter true
-  for i in $(seq 20); do sleep 2; Q=$(adb logcat -d -s PleinCiel | grep -o "serveur local, port [0-9]*" | grep -o "[0-9]*$" | tail -1); [ -n "$Q" ] && break; done
-  sleep 3; adb exec-out screencap -p > captures/page-adresse.png; adb forward tcp:18080 tcp:$Q
-  timeout 420 python3 outils/essai-page.py 18080 captures & local e=$!
-  sleep 8; timeout 330 python3 outils/essai-tele.py 18080 "adb exec-out screencap -p > captures/page-telephone.png; touch captures/vole; sleep 45"; local r=$?
-  touch captures/vole; wait $e || r=1; adb logcat -d -s PleinCiel AndroidRuntime | tail -15; return $r
-}
-pip install -q --break-system-packages playwright 2>/dev/null; page; G=$?; rm -f captures/vole
 # balade : une rue, puis l'intérieur d'un terminal
 essai rue '{"q":1,"h":14,"bal_":[48.0772,7.3577,"Colmar"]}'; V=$?
 essai terminal '{"q":1,"h":14,"ap":"FMEE","bal_":[0,0,"",false,"FMEE"]}'; W=$?
@@ -99,4 +101,4 @@ for f in sorted(glob.glob("captures/tele-*.png") + glob.glob("captures/projecteu
     print("IMAGE", f, base64.b64encode(b.getvalue()).decode())
 PY
 [ -n "$GITHUB_ACTIONS" ] && echo "::notice title=Memoire Android::$(tr '\n' ';' < captures/memoire.txt | tr -s ' ')"
-exit $((A + B + V + W + C + D + F + G))
+exit $((A + B + V + W + C + D + F))

@@ -284,6 +284,7 @@ public class MainActivity extends Activity {
                 if (ecran != null) ecran.dismiss();
                 else projeter();
                 Log.i("PleinCiel", "projecteur relié");
+                mesurer.run();
             }
 
             @Override
@@ -311,6 +312,22 @@ public class MainActivity extends Activity {
     }
 
     private final Runnable encore = this::diffuser;
+
+    /** Montre au menu du téléphone la version et le retard mesuré avec la page du projecteur. */
+    private final Runnable mesurer = new Runnable() {
+        @Override
+        public void run() {
+            h.removeCallbacks(this);
+            if (diffusion == null || page == null) return;
+            String v = "";
+            try {
+                v = "Version " + getPackageManager().getPackageInfo(getPackageName(), 0).versionCode + " · ";
+            } catch (android.content.pm.PackageManager.NameNotFoundException ignore) {
+            }
+            web.evaluateJavascript("window.simuMesure && window.simuMesure('" + v + "projecteur : " + diffusion.mesure() + "')", null);
+            h.postDelayed(this, 2000);
+        }
+    };
 
     /** Son du jeu : vers le projecteur, ou par la sortie habituelle. */
     private void son(boolean loin) {

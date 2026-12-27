@@ -3,20 +3,23 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;font-family:sans-serif;color:#e9eef5}
-video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#000}
+video,canvas{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#000}
 #dit{position:absolute;left:0;right:0;top:36%;text-align:center;font-size:4vh;line-height:1.5;padding:0 8%}
 #dit b{display:block;font-size:8vh}
 #ok{position:absolute;left:0;right:0;bottom:5%;text-align:center;font-size:3.4vh;text-shadow:0 0 6px #000,0 0 6px #000}
 </style></head><body>
 <video id="v" muted autoplay playsinline></video>
+<canvas id="c" width="16" height="9" style="display:none"></canvas>
 <div id="dit"><b>Plein Ciel</b><span id="mot">Connexion au téléphone…</span></div>
 <div id="ok">Appuie sur OK pour le son et le plein écran.</div>
 <script>
-// Écran seul, pour le navigateur d'un projecteur ou d'une télé : le téléphone calcule le jeu et envoie l'image (H.264) et
-// le son ; cette page les montre, sans aucun bouton. Écrit simplement exprès, pour les vieux navigateurs.
+// Écran seul, pour le navigateur d'un projecteur ou d'une télé : le téléphone calcule le jeu et envoie l'image et le son ;
+// cette page les montre, sans aucun bouton. Écrit simplement exprès, pour les vieux navigateurs.
+// Sur un projecteur ou une télé : images fixes l'une après l'autre, car leur lecteur vidéo garde plusieurs secondes d'avance.
+// Sur un ordinateur : vidéo H.264, plus fine.
 (function(){
 var v=document.getElementById('v'),dit=document.getElementById('dit'),mot=document.getElementById('mot'),ok=document.getElementById('ok');
-var ws=null,ms=null,sb=null,file=[],conf=null,attente=null,t0=-1,num=0,fini=false,cle0=-1,demande=0,recu=-1,secours=[],petit=0,stats=window.stats={images:0,son:0,erreurs:0};
+var ws=null,ms=null,sb=null,file=[],conf=null,attente=null,t0=-1,num=0,fini=false,cle0=-1,demande=0,recu=-1,secours=[],petit=/[?&]m=v/.test(location.search)?0:/[?&]m=i/.test(location.search)||!window.MediaSource||!/Windows NT|Macintosh|X11; (Linux x86_64|CrOS)/.test(navigator.userAgent)?3:0,stats=window.stats={images:0,son:0,erreurs:0};
 function dire(m){mot.textContent=m;dit.style.display=m?'':'none'}
 /* ---- fragments mp4 : une image par fragment, pour rester en direct ---- */
 function n4(x){return[x>>>24&255,x>>>16&255,x>>>8&255,x&255]}
@@ -47,7 +50,7 @@ function pousser(){if(!sb||sb.updating)return;try{if(file.length){var l=0,i;for(
 function rate(e){stats.erreurs++;console.log('image : '+e);vider();if(ws)ws.close()}
 function vider(){file=[];attente=null;sb=null;ms=null;t0=-1;num=0;cle0=-1;secours=[]}
 function preparer(){var c=conf,type='video/mp4; codecs="avc1.'+[1,2,3].map(function(i){return('0'+c.sps[i].toString(16)).slice(-2)}).join('')+'"';vider();
-  if(!MediaSource.isTypeSupported(type)){fini=true;dire('Ce navigateur ne sait pas lire la vidéo. Ouvre plutôt '+location.host+'/e pour installer la petite application.');return}
+  if(!MediaSource.isTypeSupported(type)){petit=3;ws.close();return}
   var m=ms=new MediaSource();m.addEventListener('sourceopen',function(){if(ms!==m||sb)return;URL.revokeObjectURL(v.src);try{sb=m.addSourceBuffer(type);sb.addEventListener('updateend',function(){pousser();accuse()});file.unshift(tete(c));pousser()}catch(e){rate(e)}});v.src=URL.createObjectURL(m);jouer()}
 function jouer(){var p=v.play();if(p&&p.catch)p.catch(function(){})}
 v.addEventListener('error',function(){if(ms)rate(v.error&&v.error.message)});
@@ -59,28 +62,37 @@ function image(b){if(!conf||!ms)return;var t=stats.t=(b[0]*16777216+(b[1]<<16|b[
 setInterval(function(){var b=v.buffered;if(!ms||!b.length)return;var x=Date.now(),d=b.start(b.length-1),f=b.end(b.length-1),t=v.currentTime,r=f-t;stats.retard=r;
   if(t<d)v.currentTime=Math.max(d,Math.min(cle0,f))+.001;
   else if(r>.45){v.playbackRate=1.5;if(v.seeking&&r<2)return;if(cle0>t+.2&&f-cle0<.3){v.currentTime=cle0+.001;stats.sauts=(stats.sauts||0)+1;secours.push(x);while(secours[0]<x-15000)secours.shift();
-      if(secours.length>5&&petit<2){petit++;console.log('image plus petite');ws.close()}} // ce projecteur ne suit pas
+      if(secours.length>5&&petit<3){petit++;console.log('image plus légère');ws.close()}} // cet appareil ne suit pas
     else if(x-demande>600&&ws.readyState===1){demande=x;ws.send('k')}}
   else v.playbackRate=r>.18?1.12:1;
   if(v.paused)jouer()},80);
+/* ---- images fixes : on confirme chaque image une fois affichée, le téléphone n'en envoie jamais d'avance ---- */
+var toile=document.getElementById('c'),plume=null;
+function photo(b){var no=b[0]*16777216+(b[1]<<16|b[2]<<8|b[3]),w=ws,g=new Blob([b.subarray(4)],{type:'image/jpeg'});
+  function fin(i){if(i&&w===ws){if(toile.width!==i.width||toile.height!==i.height){toile.width=i.width;toile.height=i.height;plume=null}if(!plume)plume=toile.getContext('2d',{alpha:false});plume.drawImage(i,0,0);if(i.close)i.close();
+      stats.images++;stats.large=i.width||toile.width;if(stats.images===2){v.style.display='none';toile.style.display='';dire('')}}
+    // la réponse part quand l'image est vraiment à l'écran
+    var dit=false,ok=function(){if(dit)return;dit=true;if(w.readyState===1)w.send('r'+no)};if(document.hidden)ok();else{requestAnimationFrame(ok);setTimeout(ok,100)}}
+  if(window.createImageBitmap)createImageBitmap(g).then(fin,function(){stats.erreurs++;fin(null)});
+  else{var u=URL.createObjectURL(g),i=new Image();i.onload=function(){fin(i);URL.revokeObjectURL(u)};i.onerror=function(){stats.erreurs++;fin(null);URL.revokeObjectURL(u)};i.src=u}}
 /* ---- son ---- */
 var ax=null,hz=0,suite=0;
 function son(b,leger){stats.son++;if(!ax||ax.state!=='running'||!hz)return;var p=leger?2:4,n=b.length/p|0,h=leger?hz/2:hz,e=new DataView(b.buffer,b.byteOffset,n*p),t=ax.createBuffer(leger?1:2,n,h),g=t.getChannelData(0),d=leger?null:t.getChannelData(1),i;
   for(i=0;i<n;i++){g[i]=e.getInt16(p*i,true)/32768;if(d)d[i]=e.getInt16(4*i+2,true)/32768}
   var x=ax.currentTime;if(suite<x+.01)suite=x+.09;if(suite>x+.25)return;var s=ax.createBufferSource();s.buffer=t;s.connect(ax.destination);s.start(suite);suite+=n/h}
 /* ---- liaison ---- */
-function relier(){if(fini)return;var w=ws=new WebSocket('ws://'+location.host+'/flux'+(petit?'?p='+petit:'')),vu=Date.now();w.binaryType='arraybuffer';
+function relier(){if(fini)return;var w=ws=new WebSocket('ws://'+location.host+'/flux?v=3&p='+petit),vu=Date.now();w.binaryType='arraybuffer';
   var vie=setInterval(function(){if(w.readyState===1)w.send('');if(Date.now()-vu>7000)w.close()},1000);
   w.onmessage=function(e){vu=Date.now();var b=new Uint8Array(e.data),k=b[0];b=b.subarray(1);
     if(k===0){var l=morceaux(b.subarray(4)),i;conf={l:b[0]<<8|b[1],h:b[2]<<8|b[3]};for(i=0;i<l.length;i++){if((l[i][0]&31)===7)conf.sps=l[i];if((l[i][0]&31)===8)conf.pps=l[i]}if(conf.sps&&conf.pps)preparer();else conf=null}
-    else if(k===1){recu=b[0]*16777216+(b[1]<<16|b[2]<<8|b[3]);image(b);accuse()}else if(k===2||k===5)son(b,k===5);else if(k===3)hz=b[0]*16777216+(b[1]<<16|b[2]<<8|b[3]);
+    else if(k===1){recu=b[0]*16777216+(b[1]<<16|b[2]<<8|b[3]);image(b);accuse()}else if(k===6)photo(b);else if(k===2||k===5)son(b,k===5);else if(k===3)hz=b[0]*16777216+(b[1]<<16|b[2]<<8|b[3]);
     else if(k===9){fini=true;dire('Le jeu est affiché ailleurs. Appuie sur OK pour le remettre ici.')}};
   w.onclose=function(){clearInterval(vie);if(ws!==w)return;vider();stats.images=0;if(!fini){dire('Connexion au téléphone…');setTimeout(relier,1500)}}}
 // le navigateur n'autorise le son et le plein écran qu'après un appui
 function appui(){ok.style.display='none';var A=window.AudioContext||window.webkitAudioContext;if(A&&!ax)ax=new A();if(ax&&ax.resume)ax.resume();var d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen||d.webkitRequestFullScreen;if(f&&!(document.fullscreenElement||document.webkitFullscreenElement))try{var p=f.call(d);if(p&&p.catch)p.catch(function(){})}catch(e){}
-  if(fini&&window.MediaSource){fini=false;dire('Connexion au téléphone…');relier()}}
+  if(fini&&window.WebSocket){fini=false;dire('Connexion au téléphone…');relier()}}
 document.addEventListener('click',appui);document.addEventListener('keydown',function(e){if(e.keyCode!==27&&e.keyCode!==4&&e.keyCode!==10009)appui()});
 setTimeout(function(){ok.style.display='none'},15000);
-if(!window.MediaSource||!window.WebSocket){fini=true;dire('Ce navigateur est trop ancien pour la vidéo. Ouvre plutôt '+location.host+'/e pour installer la petite application.')}else relier();
+if(!window.WebSocket||!window.Blob){fini=true;dire('Ce navigateur est trop ancien. Ouvre plutôt '+location.host+'/e pour installer la petite application.')}else relier();
 })();
 </script></body></html>

@@ -44,5 +44,5 @@ setInterval(()=>{if(!document.hidden)dire('p');if(infos?.local&&att.hidden===fal
 document.addEventListener('visibilitychange',()=>{if(document.hidden)dire('f');else relier()});addEventListener('pagehide',()=>dire('f'));
 // plein écran et écran couché : le navigateur ne le permet qu'après un appui
 async function plein(){if(/PleinCiel/.test(navigator.userAgent)||document.fullscreenElement)return;try{await document.documentElement.requestFullscreen({navigationUI:'hide'});await screen.orientation.lock('landscape')}catch{}}addEventListener('click',plein,{once:true});
-globalThis.simuEcran=e=>{perdu=e==='ok'?'':e;etat()};globalThis.simuRetour=()=>{if(!$('#hud').hidden&&att.hidden){dire('c','haut','#b-pause');return true}return false};
+globalThis.simuMesure=t=>{$('#mesure').textContent=t};globalThis.simuEcran=e=>{perdu=e==='ok'?'':e;etat()};globalThis.simuRetour=()=>{if(!$('#hud').hidden&&att.hidden){dire('c','haut','#b-pause');return true}return false};
 try{infos=await(await fetch('/infos')).json();code||=infos.local?infos.code||'':''}catch{}etat();relier();

@@ -181,12 +181,12 @@ final class Serveur {
                     if (r != null && c.length > 0) r.recevoir(hz, c);
                 }
             } else if (chemin.equals("/flux")) {
-                Flux f = partage ? flux : null;
+                Flux f = partage && args.startsWith("v=3&p=") ? flux : null; // une page restée ouverte depuis une ancienne version est refusée
                 if (f == null) h.clear();
                 if (!accepter(o, h)) return;
                 s.setSendBufferSize(64 * 1024); // petit : ce qui n'est pas encore parti peut être jeté si la liaison traîne
                 s.setSoTimeout(15000); // la page donne un signe de vie chaque seconde
-                Vue v = new Vue(s, o, args.startsWith("p=") ? args.charAt(args.length() - 1) - '0' : 0);
+                Vue v = new Vue(s, o, args.charAt(args.length() - 1) - '0');
                 f.arrive(v);
                 try {
                     DataInputStream d = new DataInputStream(e);
@@ -417,9 +417,9 @@ final class Serveur {
     static final class Vue {
         private final Socket s;
         private final OutputStream o;
-        /** 0 : image normale ; 1 ou 2 : plus petite, pour un projecteur trop lent. */
+        /** 0 : vidéo ; 1 ou 2 : vidéo plus petite, pour un appareil trop lent ; 3 : images fixes, sans lecteur vidéo. */
         final int petit;
-        /** Reçoit ce que dit la page : « r » et l'heure de l'image reçue, ou « k » pour demander une image complète. */
+        /** Reçoit ce que dit la page : « r » et l'heure (ou le numéro) de l'image reçue, ou « k » pour demander une image complète. */
         volatile java.util.function.Consumer<String> retour;
 
         Vue(Socket s, OutputStream o, int petit) {

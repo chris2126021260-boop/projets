@@ -1,8 +1,15 @@
 package fr.pleinciel.app;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
+import android.media.Image;
+import android.media.ImageReader;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
@@ -16,6 +23,7 @@ import android.view.Display;
 import android.view.Surface;
 
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -65,6 +73,12 @@ final class Diffusion {
     /** La page du projecteur, sinon null. Elle a besoin de l'heure de chaque image. */
     private final Serveur.Vue page;
     private final Regulateur regle = new Regulateur();
+    /** Images fixes au lieu de la vidéo ; null pour la vidéo. */
+    private final Cadence cadence;
+    private ImageReader photos;
+    private Image derniere;
+    private Bitmap brute, reduite;
+    private volatile Handler atelier;
     private final int l, h;
     private volatile boolean coupe, veutCle;
     private long debut = -1, compte;
@@ -83,6 +97,7 @@ final class Diffusion {
     Diffusion(Context x, String hote, int port, String code, Suivi suivi) {
         this.suivi = suivi;
         page = null;
+        cadence = null;
         l = TAILLES[0][0];
         h = TAILLES[0][1];
         Thread t = new Thread(() -> {
@@ -134,12 +149,18 @@ final class Diffusion {
     Diffusion(Context x, Serveur.Vue page, Suivi suivi) {
         this.suivi = suivi;
         this.page = page;
-        int[] d = TAILLES[Math.max(0, Math.min(2, page.petit))];
+        cadence = page.petit == 3 ? new Cadence() : null;
+        int[] d = TAILLES[page.petit == 1 || page.petit == 2 ? page.petit : 0];
         l = d[0];
         h = d[1];
         debit = regle.debit();
         page.retour = m -> {
-            if (m.equals("k")) veutCle = true;
+            if (cadence != null) {
+                Handler a = atelier;
+                if (a == null || !m.matches("r\\d{1,9}")) return;
+                cadence.affichee(Integer.parseInt(m.substring(1)), SystemClock.uptimeMillis());
+                a.post(this::photo);
+            } else if (m.equals("k")) veutCle = true;
             else if (depart != 0 && m.matches("r\\d{1,9}")) regle.recue(Integer.parseInt(m.substring(1)), maintenant());
         };
         envoyer(new Sortie() {
@@ -218,14 +239,28 @@ final class Diffusion {
         try {
             fil = new HandlerThread("pleinciel-image");
             fil.start();
-            try {
-                codec = encodeur(true);
-            } catch (IOException | RuntimeException e) { // réglage fin refusé par ce téléphone
-                Log.i("PleinCiel", "encodeur simple : " + e);
-                codec = encodeur(false);
+            if (cadence != null) {
+                atelier = new Handler(fil.getLooper());
+                photos = ImageReader.newInstance(l, h, PixelFormat.RGBA_8888, 3);
+                photos.setOnImageAvailableListener(r -> {
+                    if (coupe) return;
+                    Image n = r.acquireLatestImage();
+                    if (n == null) return;
+                    if (derniere != null) derniere.close();
+                    derniere = n;
+                    photo();
+                }, atelier);
+                surface = photos.getSurface();
+            } else {
+                try {
+                    codec = encodeur(true);
+                } catch (IOException | RuntimeException e) { // réglage fin refusé par ce téléphone
+                    Log.i("PleinCiel", "encodeur simple : " + e);
+                    codec = encodeur(false);
+                }
+                surface = codec.createInputSurface();
+                codec.start();
             }
-            surface = codec.createInputSurface();
-            codec.start();
             // écran privé : seul le jeu peut s'y afficher, et rien d'autre du téléphone n'y paraît
             ecran = ((DisplayManager) x.getSystemService(Context.DISPLAY_SERVICE)).createVirtualDisplay("Projecteur", l, h, 213 * h / 720, surface,
                     DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY);
@@ -260,6 +295,49 @@ final class Diffusion {
         t.get(c);
         images.incrementAndGet();
         if (!file.offer(new Message(1, c))) images.decrementAndGet();
+    }
+
+    /** Envoie l'image la plus récente si la page a fini d'afficher les précédentes. Sur le fil « pleinciel-image ». */
+    private void photo() {
+        if (coupe || derniere == null) return;
+        long t = SystemClock.uptimeMillis(), a = cadence.attendre(t);
+        atelier.removeCallbacks(plusTard);
+        if (a != 0) {
+            atelier.postDelayed(plusTard, a < 0 ? 500 : a);
+            return;
+        }
+        int[] n = cadence.taille();
+        Image.Plane p = derniere.getPlanes()[0];
+        ByteBuffer b = p.getBuffer();
+        // selon les téléphones, les lignes sont plus larges que l'image et la dernière peut être incomplète
+        int large = p.getRowStride() / p.getPixelStride(), haut = Math.min(h, b.remaining() / p.getRowStride());
+        if (brute == null || brute.getWidth() != large || brute.getHeight() != haut) brute = Bitmap.createBitmap(large, haut, Bitmap.Config.ARGB_8888);
+        brute.copyPixelsFromBuffer(b);
+        derniere.close();
+        derniere = null;
+        if (reduite == null || reduite.getWidth() != n[0]) {
+            reduite = Bitmap.createBitmap(n[0], n[1], Bitmap.Config.ARGB_8888);
+            reduite.setHasAlpha(false);
+        }
+        new Canvas(reduite).drawBitmap(brute, new Rect(0, 0, l, haut), new Rect(0, 0, n[0], n[1]), new Paint(Paint.FILTER_BITMAP_FLAG));
+        ByteArrayOutputStream o = new ByteArrayOutputStream(60000);
+        int numero = cadence.envoyer(t);
+        o.write(numero >>> 24);
+        o.write(numero >>> 16);
+        o.write(numero >>> 8);
+        o.write(numero);
+        reduite.compress(Bitmap.CompressFormat.JPEG, n[2], o);
+        file.offer(new Message(6, o.toByteArray()));
+        if (++compte % 300 == 0) Log.i("PleinCiel", "page : " + mesure());
+    }
+
+    private final Runnable plusTard = this::photo;
+
+    /** Ce que mesure la liaison, pour l'afficher sur le téléphone. */
+    String mesure() {
+        if (page == null) return "";
+        if (cadence == null) return "vidéo, retard " + regle.retard() + " ms";
+        return "retard " + cadence.retard() + " ms, " + cadence.rythme() + " images/s, " + cadence.taille()[0] + "x" + cadence.taille()[1];
     }
 
     private int maintenant() {
@@ -311,7 +389,7 @@ final class Diffusion {
         }
         if (page == null) {
             if (images.get() <= MAX_ATTENTE) file.offer(new Message(2, c));
-        } else if (file.size() < 12) file.offer(regle.debit() < 2_000_000 ? new Message(5, Regulateur.alleger(c)) : new Message(2, c));
+        } else if (file.size() < 12) file.offer(cadence != null || regle.debit() < 2_000_000 ? new Message(5, Regulateur.alleger(c)) : new Message(2, c));
     }
 
     private void ecrire(Sortie o) {
@@ -344,6 +422,11 @@ final class Diffusion {
         fermer();
         if (ecran != null) ecran.release();
         if (codec != null) codec.release();
+        if (photos != null) atelier.post(() -> {
+            if (derniere != null) derniere.close();
+            derniere = null;
+            photos.close();
+        });
         if (surface != null) surface.release();
         if (fil != null) fil.quitSafely();
         suivi.fini(this, refus);
