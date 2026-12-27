@@ -46,7 +46,8 @@ final class Diffusion {
         void vider() throws IOException;
     }
 
-    private static final int L = 1280, H = 720, MAX_ATTENTE = 14;
+    private static final int[][] TAILLES = {{1280, 720}, {1024, 576}, {640, 360}};
+    private static final int MAX_ATTENTE = 14;
 
     private static final class Message {
         final int type;
@@ -63,8 +64,12 @@ final class Diffusion {
     private final Socket s = new Socket();
     /** La page du projecteur, sinon null. Elle a besoin de l'heure de chaque image. */
     private final Serveur.Vue page;
-    private volatile boolean coupe;
-    private long debut = -1;
+    private final Regulateur regle = new Regulateur();
+    private final int l, h;
+    private volatile boolean coupe, veutCle;
+    private long debut = -1, compte;
+    private volatile long depart;
+    private int debit;
     private final LinkedBlockingQueue<Message> file = new LinkedBlockingQueue<>(400);
     private final AtomicInteger images = new AtomicInteger();
     private HandlerThread fil;
@@ -78,6 +83,8 @@ final class Diffusion {
     Diffusion(Context x, String hote, int port, String code, Suivi suivi) {
         this.suivi = suivi;
         page = null;
+        l = TAILLES[0][0];
+        h = TAILLES[0][1];
         Thread t = new Thread(() -> {
             boolean refus = false;
             try {
@@ -127,6 +134,14 @@ final class Diffusion {
     Diffusion(Context x, Serveur.Vue page, Suivi suivi) {
         this.suivi = suivi;
         this.page = page;
+        int[] d = TAILLES[Math.max(0, Math.min(2, page.petit))];
+        l = d[0];
+        h = d[1];
+        debit = regle.debit();
+        page.retour = m -> {
+            if (m.equals("k")) veutCle = true;
+            else if (depart != 0 && m.matches("r\\d{1,9}")) regle.recue(Integer.parseInt(m.substring(1)), maintenant());
+        };
         envoyer(new Sortie() {
             @Override
             public void ecrire(int type, byte[] c) throws IOException {
@@ -151,19 +166,18 @@ final class Diffusion {
         return ecran == null ? null : ecran.getDisplay();
     }
 
-    private void demarrer(Context x) {
-        if (fini) return;
+    private MediaCodec encodeur(boolean fin) throws IOException {
+        MediaFormat f = MediaFormat.createVideoFormat("video/avc", l, h);
+        f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+        f.setInteger(MediaFormat.KEY_BIT_RATE, page == null ? 9_000_000 : regle.debit());
+        f.setInteger(MediaFormat.KEY_FRAME_RATE, page == null ? 60 : 30);
+        f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, page == null ? 4 : 2);
+        f.setInteger(MediaFormat.KEY_PRIORITY, 0);
+        f.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 100_000);
+        if (page != null) f.setFloat("max-fps-to-encoder", 30); // un navigateur de projecteur ne suit pas à 60
+        if (page != null && fin) f.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR);
+        MediaCodec codec = MediaCodec.createEncoderByType("video/avc");
         try {
-            MediaFormat f = MediaFormat.createVideoFormat("video/avc", L, H);
-            f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
-            f.setInteger(MediaFormat.KEY_BIT_RATE, 9_000_000);
-            f.setInteger(MediaFormat.KEY_FRAME_RATE, 60);
-            f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 4);
-            f.setInteger(MediaFormat.KEY_PRIORITY, 0);
-            f.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 100_000);
-            codec = MediaCodec.createEncoderByType("video/avc");
-            fil = new HandlerThread("pleinciel-image");
-            fil.start();
             codec.setCallback(new MediaCodec.Callback() {
                 @Override
                 public void onInputBufferAvailable(MediaCodec m, int i) {
@@ -192,10 +206,28 @@ final class Diffusion {
                 }
             }, new Handler(fil.getLooper()));
             codec.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+            return codec;
+        } catch (RuntimeException e) {
+            codec.release();
+            throw e;
+        }
+    }
+
+    private void demarrer(Context x) {
+        if (fini) return;
+        try {
+            fil = new HandlerThread("pleinciel-image");
+            fil.start();
+            try {
+                codec = encodeur(true);
+            } catch (IOException | RuntimeException e) { // réglage fin refusé par ce téléphone
+                Log.i("PleinCiel", "encodeur simple : " + e);
+                codec = encodeur(false);
+            }
             surface = codec.createInputSurface();
             codec.start();
             // écran privé : seul le jeu peut s'y afficher, et rien d'autre du téléphone n'y paraît
-            ecran = ((DisplayManager) x.getSystemService(Context.DISPLAY_SERVICE)).createVirtualDisplay("Projecteur", L, H, 213, surface,
+            ecran = ((DisplayManager) x.getSystemService(Context.DISPLAY_SERVICE)).createVirtualDisplay("Projecteur", l, h, 213 * h / 720, surface,
                     DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY);
             if (hz > 0) file.offer(new Message(3, ByteBuffer.allocate(4).putInt(hz).array()));
             suivi.pret(this);
@@ -208,31 +240,67 @@ final class Diffusion {
     private void image(MediaCodec m, ByteBuffer t, int drapeaux, long us) {
         if ((drapeaux & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
             byte[] c = new byte[t.remaining() + 4];
-            ByteBuffer.wrap(c).putShort((short) L).putShort((short) H).put(t);
+            ByteBuffer.wrap(c).putShort((short) l).putShort((short) h).put(t);
             file.offer(new Message(0, c));
             return;
         }
-        // Wi-Fi ou projecteur en retard : on saute des images jusqu'à la prochaine image complète, pour rester en direct
         boolean cle = (drapeaux & MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0;
+        if (page != null) {
+            image(m, t, cle, us);
+            return;
+        }
+        // Wi-Fi ou projecteur en retard : on saute des images jusqu'à la prochaine image complète, pour rester en direct
         if (images.get() > MAX_ATTENTE) sauter = true;
         if (sauter && cle && images.get() < 4) sauter = false;
         if (sauter) {
-            long d = SystemClock.uptimeMillis();
-            if (images.get() < 4 && d - demande > 250) {
-                demande = d;
-                Bundle b = new Bundle();
-                b.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
-                m.setParameters(b);
-            }
+            if (images.get() < 4) demander(m);
             return;
         }
-        int e = page == null ? 0 : 4;
-        byte[] c = new byte[t.remaining() + e];
-        if (debut < 0) debut = us;
-        if (e > 0) ByteBuffer.wrap(c).putInt((int) ((us - debut) / 100)); // en dixièmes de milliseconde
-        t.get(c, e, c.length - e);
+        byte[] c = new byte[t.remaining()];
+        t.get(c);
         images.incrementAndGet();
         if (!file.offer(new Message(1, c))) images.decrementAndGet();
+    }
+
+    private int maintenant() {
+        return (int) ((System.nanoTime() - depart) / 100_000);
+    }
+
+    /** Image pour la page : elle porte son heure, et la page répond en la recevant. */
+    private void image(MediaCodec m, ByteBuffer t, boolean cle, long us) {
+        if (debut < 0) {
+            debut = us;
+            depart = System.nanoTime();
+        }
+        int heure = (int) ((us - debut) / 100);
+        if (regle.deborde(maintenant()))
+            for (Message v : file)
+                if ((v.type == 1 || v.type == 2 || v.type == 5) && file.remove(v) && v.type == 1) regle.jetee(ByteBuffer.wrap(v.c).getInt());
+        if (regle.garder(cle, heure)) {
+            byte[] c = new byte[t.remaining() + 4];
+            ByteBuffer.wrap(c).putInt(heure).put(t);
+            if (!file.offer(new Message(1, c))) regle.jetee(heure);
+        }
+        if (cle) veutCle = false;
+        if (veutCle || regle.attendCle()) demander(m);
+        int d = regle.debit();
+        if (Math.abs(d - debit) > debit / 20) {
+            debit = d;
+            Bundle b = new Bundle();
+            b.putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, d);
+            m.setParameters(b);
+        }
+        if (++compte % 300 == 0) Log.i("PleinCiel", "page : retard " + regle.retard() + " ms, " + d / 1000 + " kbit/s, " + l + "x" + h);
+    }
+
+    /** Demande une image complète à l'encodeur. */
+    private void demander(MediaCodec m) {
+        long d = SystemClock.uptimeMillis();
+        if (d - demande < 250) return;
+        demande = d;
+        Bundle b = new Bundle();
+        b.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
+        m.setParameters(b);
     }
 
     /** Son du jeu, 16 bits stéréo, depuis la page. */
@@ -241,7 +309,9 @@ final class Diffusion {
             this.hz = hz;
             file.offer(new Message(3, ByteBuffer.allocate(4).putInt(hz).array()));
         }
-        if (images.get() <= MAX_ATTENTE) file.offer(new Message(2, c));
+        if (page == null) {
+            if (images.get() <= MAX_ATTENTE) file.offer(new Message(2, c));
+        } else if (file.size() < 12) file.offer(regle.debit() < 2_000_000 ? new Message(5, Regulateur.alleger(c)) : new Message(2, c));
     }
 
     private void ecrire(Sortie o) {
@@ -250,7 +320,7 @@ final class Diffusion {
                 Message m = file.poll(1, TimeUnit.SECONDS);
                 if (m == null) m = new Message(4, new byte[0]);
                 o.ecrire(m.type, m.c);
-                if (m.type == 1) images.decrementAndGet();
+                if (m.type == 1 && page == null) images.decrementAndGet();
                 if (file.isEmpty()) o.vider();
             }
         } catch (IOException | InterruptedException e) {
