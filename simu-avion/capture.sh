@@ -47,7 +47,7 @@ essai() {
   echo "::warning::$1 : application fermée par le redémarrage des services Google, essai refait"
   sleep 20; vol "$@"
 }
-# balade : une rue, puis l'intérieur d'un terminal ; sur un appareil neuf, car l'émulateur s'arrête parfois après une dizaine de lancements
+# balade : une rue, puis l'intérieur d'un terminal ; à part, pour que son résultat ne dépende pas des autres essais
 if [ "$1" = balade ]; then
   essai rue '{"q":1,"h":14,"bal_":[48.0772,7.3577,"Colmar"]}'; V=$?
   essai terminal '{"q":1,"h":14,"ap":"FMEE","bal_":[0,0,"",false,"FMEE"]}'; W=$?

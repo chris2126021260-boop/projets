@@ -1,5 +1,5 @@
 // Villes détaillées à l'échelle réelle : sol, rues, façades, toits, arbres, mobilier, enseignes, ombres et voitures.
-import * as T from '../lib/three.js'; import {U,mat,FIN} from './monde3d.js'; import {lisD} from './ville-t.js';
+import * as T from '../lib/three.js'; import {U,mat,FIN,emprunt} from './monde3d.js'; import {lisD} from './ville-t.js';
 import {MODELES,TEINTES,carrosserie,roue,VS_VOI,VS_ROU,FS_VOI,Circulation} from './voitures.js';
 const {PI,sin,cos,min,max,abs,floor,ceil,hypot,sqrt,atan2,round}=Math,cl=(x,a=0,b=1)=>x<a?a:x>b?b:x;
 Object.assign(U,{uOmb:{value:null},uOmM:{value:new T.Matrix4()},uOmD:{value:new T.Vector3()},uOmO:{value:0}});
@@ -140,7 +140,7 @@ const OBJ={3:()=>new Maille().cy(0,0,0,.10,.09,.9,8,GR).cy(0,.9,0,.065,.045,6.1,
   19:()=>{const m=new Maille().cy(0,0,0,2.1,1.2,78,16,BL).b(0,78,1.2,3.2,3.2,8,BL);for(let k=0;k<3;k++){const a=k*2*PI/3+.4,c=cos(a),s=sin(a);m.q([-c*1.2,79.5+s*1.2,-3.2],[c*1.2,79.5-s*1.2,-3.2],[s*36+c*.3,79.5+c*36-s*.3,-3.2],[s*36-c*.3,79.5+c*36+s*.3,-3.2],BL)}return m},
   30:()=>new Maille().cy(0,0,0,.035,.035,2.72,6,GR)};
 let com=null;const partage=q=>com??=(()=>{const g={};for(const k in OBJ)g[k]=OBJ[k]().fin();const a=new T.BufferGeometry(),P=[],V=[],I=[];const qd=(p,uv)=>{const b=P.length/3;p.forEach(x=>P.push(...x));V.push(...uv);I.push(b,b+1,b+2,b,b+2,b+3)};for(let i=0;i<(q<1?2:3);i++){const t=PI*i/(q<1?2:3),c=cos(t)/2,s=sin(t)/2;qd([[-c,0,-s],[c,0,s],[c,1,s],[-c,1,-s]],[0,0,1,0,1,1,0,1])}a.setAttribute('position',new T.Float32BufferAttribute(P,3));a.setAttribute('uv',new T.Float32BufferAttribute(V,2));a.setIndex(I);const e=new T.BufferGeometry();e.setAttribute('position',new T.Float32BufferAttribute([-.5,-.5,0,.5,-.5,0,.5,.5,0,-.5,.5,0],3));e.setIndex([0,1,2,0,2,3]);return{obj:g,arb:a,carre:e,tArb:atlasArbres(),tChi:chiffres()}})();
-const inst=(src,at,n)=>{const G=new T.InstancedBufferGeometry();if(src.index)G.index=src.index;for(const k in src.attributes)G.setAttribute(k,src.attributes[k]);for(const k in at)G.setAttribute(k,new T.InstancedBufferAttribute(at[k][0],at[k][1]));G.instanceCount=n;return G};
+const inst=(src,at,n)=>{const G=new T.InstancedBufferGeometry();if(src.index)G.index=src.index;for(const k in src.attributes)G.setAttribute(k,src.attributes[k]);for(const k in at)G.setAttribute(k,new T.InstancedBufferAttribute(at[k][0],at[k][1]));G.instanceCount=n;return emprunt(G,Object.keys(src.attributes))};
 /* ---------- gestion ---------- */
 const ZONES=['reunion','maurice','hautrhin'];
 export class Villes{
