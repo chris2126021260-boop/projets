@@ -75,11 +75,11 @@ Pose le pouce sur le joystick : son socle reste en place tant que le doigt est d
 ## Vol automatique
 
 - **DÉCOLLAGE AUTO** (touche H) : volets, gaz, rotation, train et volets rentrés, puis montée. Depuis une porte, l'avion est d'abord amené au début de la piste. Le frein ou les gaz arrêtent le décollage.
-- **ATTERRISSAGE AUTO** (touche H) : choisit la piste, contourne le relief, sort volets et train, se pose et freine. Avec une destination choisie dans le menu pause, l'avion y va et s'y pose. S'il n'y a pas de piste accessible, il rejoint l'aéroport suivant.
+- **ATTERRISSAGE AUTO** (touche H) : choisit la piste, contourne le relief, sort volets et train, se pose et freine. Avec une destination choisie dans le menu pause, l'avion y va et s'y pose. Si le relief bloque, il s'approche, cherche encore, puis rejoint l'aéroport suivant s'il n'y a pas d'approche sûre.
 - **DÉCOLLAGE ASSISTÉ, ATTERRISSAGE ASSISTÉ** (touche U) : tu gardes les joysticks, le jeu règle les gaz, le train, les volets, les aérofreins, les inverseurs et les freins. À l'atterrissage, pilote vers le rond vert : il montre le chemin jusqu'à la piste. Si l'approche est ratée, le jeu remet les gaz et prépare un nouvel essai. ARRÊTER rend toutes les commandes.
 - **SE GARER** (touche J), après l'atterrissage : l'avion roule par les voies de circulation jusqu'à une porte. « Passer » l'y amène tout de suite.
 
-- **Temps ×1** (touche X), en vol : ×2, ×4, ×8, ×20, ×40, ×80 puis ×300 (Paris–New York en 80 secondes environ). Il ralentit par paliers avant l'arrivée : le bouton montre alors les deux vitesses. Le temps redevient normal tout seul près du sol, avant l'atterrissage, sur une alarme ou quand le pilote automatique est coupé. Le soleil suit l'heure du vol.
+- **Temps ×1** (touche X), en vol : ×2, ×4, ×8, ×20, ×40, ×80 puis ×300 (Paris–New York en 80 secondes environ). Il garde la vitesse choisie pendant toute l'approche et redevient normal quand l'avion est aligné sur la piste (ou l'endroit choisi en urgence), à 200 m du sol. Avant cela, il attend seulement une carte pas encore chargée ou le calcul d'un chemin, une seconde ou deux ; le bouton montre alors ×1 à côté. Bouger un joystick coupe le pilote automatique et l'accélération. Le soleil suit l'heure du vol.
 
 Avant de se poser, il compare toutes les approches possibles vers les pistes proches (directe, en S, virage court, petit tour), puis vole les plus courtes « en imagination » avec un double de l'avion : même poids, même vitesse, même vent, même relief, mêmes alarmes. Il garde la première qui se pose bien sans alarme. Tout se calcule sur le téléphone, sans Internet : c'est une recherche par simulation, pas un réseau de neurones.
 
