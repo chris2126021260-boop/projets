@@ -3,7 +3,9 @@
 mkdir -p captures
 # si l'appareil simulé s'arrête, chaque commande échoue vite au lieu d'attendre jusqu'à la limite de l'essai
 adb() { timeout -k 5 $([ "$1" = install ] && echo 400 || echo 60) "$(type -P adb)" "$@"; }
-vivant() { adb shell true || { echo "::error::l'appareil simulé ne répond plus"; exit 1; }; }
+vivant() { adb shell true || { hote; echo "::error::l'appareil simulé ne répond plus"; exit 1; }; }
+# mémoire du PC et de l'appareil simulé : sépare une panne du jeu d'une panne de l'émulateur
+hote() { echo "PC : $(free -m | awk '/Mem/{print $3" Mo pris, "$7" Mo libres"}'), émulateur : $(ps -eo rss,comm | awk '/qemu/{s+=$1}END{print int(s/1024)}') Mo"; sudo -n dmesg 2>/dev/null | grep -iE "out of memory|oom-kill|segfault|qemu" | tail -5; }
 adb install -r plein-ciel.apk || exit 1
 P=fr.pleinciel.app
 adb shell settings put secure immersive_mode_confirmations confirmed # pas de bulle d'aide sur les captures
@@ -30,7 +32,7 @@ vol() { # nom, réglages JSON
   adb shell am force-stop $P; adb logcat -c
   adb shell "am start -W -n $P/.MainActivity --es essai '$2'"
   for i in $(seq 60); do sleep 3; adb logcat -d -s PleinCiel | grep -q "ESSAI en vol" && break; done
-  echo "$1 : attente du vol $((i * 3)) s"; sleep 14; adb exec-out screencap -p > "captures/$1.png"
+  echo "$1 : attente du vol $((i * 3)) s"; hote; sleep 14; adb exec-out screencap -p > "captures/$1.png"
   { echo "== $1"; adb shell dumpsys meminfo $P | grep -E "TOTAL PSS|TOTAL:|Graphics|Native Heap"; adb shell ps -A -o NAME,RSS | grep -iE "pleinciel|sandboxed"; } | tee -a captures/memoire.txt
   adb logcat -d -s PleinCiel | tail -40 | tee "captures/$1.txt"
   # (pas de dumpsys sur le processus d'affichage : son bac à sable refuse l'appel et Android le ferme)
@@ -45,6 +47,12 @@ essai() {
   echo "::warning::$1 : application fermée par le redémarrage des services Google, essai refait"
   sleep 20; vol "$@"
 }
+# balade : une rue, puis l'intérieur d'un terminal ; sur un appareil neuf, car l'émulateur s'arrête parfois après une dizaine de lancements
+if [ "$1" = balade ]; then
+  essai rue '{"q":1,"h":14,"bal_":[48.0772,7.3577,"Colmar"]}'; V=$?
+  essai terminal '{"q":1,"h":14,"ap":"FMEE","bal_":[0,0,"",false,"FMEE"]}'; W=$?
+  hote; exit $((V + W))
+fi
 essai cdg '{"ap":"LFPG","dep":"finale","av":"a388","cie":"Air France","q":1,"vue":"poursuite"}'; A=$?
 essai reunion '{"ap":"FMEE","dep":"piste","av":"b789","cie":"Air Austral","q":0,"vue":"cockpit"}'; B=$?
 # mode télé : l'application sert le jeu, l'essai joue le rôle du téléphone
@@ -91,9 +99,6 @@ ecran() {
   adb logcat -d -s PleinCielEcran | grep -q "images affichées" || r=1; return $r
 }
 direct && ecran; F=$?; rm -f captures/coupe captures/flux.pickle
-# balade : une rue, puis l'intérieur d'un terminal
-essai rue '{"q":1,"h":14,"bal_":[48.0772,7.3577,"Colmar"]}'; V=$?
-essai terminal '{"q":1,"h":14,"ap":"FMEE","bal_":[0,0,"",false,"FMEE"]}'; W=$?
 # petites images dans le journal, pour vérifier d'un coup d'œil
 python3 - <<'PY'
 import base64, glob, io
@@ -106,4 +111,4 @@ for f in sorted(glob.glob("captures/tele-*.png") + glob.glob("captures/projecteu
     print("IMAGE", f, base64.b64encode(b.getvalue()).decode())
 PY
 [ -n "$GITHUB_ACTIONS" ] && echo "::notice title=Memoire Android::$(tr '\n' ';' < captures/memoire.txt | tr -s ' ')"
-exit $((A + B + V + W + C + D + F))
+exit $((A + B + C + D + F))
