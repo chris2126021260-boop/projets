@@ -7,7 +7,8 @@ for z in('maurice','hautrhin','reunion'):
     for f in glob.glob(f'rel-{z}-*.pkl'):R.update(pickle.load(open(f,'rb'))['r'])
     V=defaultdict(list)
     for (j,k),c in R.items():
-        if c:V[j].append(c)
+        # trop sombre par rapport au reste de la photo : contre-jour, feuillage ou trou, on ne sait pas
+        if c and np.dot(c[0],W)>.27*np.dot(c[1],W):V[j].append(c)
     # contre-jour, ombre : la clarté est recalée sur l'ensemble des façades de la région, la teinte est gardée
     L=np.array([np.mean([np.dot(c[0],W) for c in v]) for v in V.values()]);
     if len(L)<20:qs=np.array([40,80,120,170,215.])
@@ -22,7 +23,8 @@ for z in('maurice','hautrhin','reunion'):
         s=t.max()-t.min();
         if t[2]>=t.max()-1e-9:t=1+(t-1)*np.clip((s-.16)/.22,.12,1) # bleu léger = ombre, pas peinture
         elif t[1]>=t.max()-1e-9:t=1+(t-1)*np.clip((s-.10)/.20,.2,1)
-        l=np.interp(l,qs,[92,142,172,202,232]);x=t*l;x=np.clip(x*min(1,244/x.max()),0,255);o=O[j];C[o[0],o[1]].append((o[2],o[3],x));n+=1
+        f=np.clip((l/235-.27)/.25,.35,1);t=1+(t-1)*f # peu de lumière : teinte moins sûre
+        l=np.interp(l,qs,[138,166,186,210,236]);x=t*l;x=np.clip(x*min(1,244/x.max()),0,255);o=O[j];C[o[0],o[1]].append((o[2],o[3],x));n+=1
     st[z]=(len(O),len(V),n)
 X=np.array([e[2] for l in C.values() for e in l]);print(st,len(X));osm=[[int(h[k:k+2],16) for k in(1,3,5)] for c in json.load(open(D+'couleurs.json')) for h in[c[2]] if h]
 # palette : k-moyennes, avec les couleurs connues d'OpenStreetMap
