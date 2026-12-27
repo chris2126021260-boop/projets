@@ -10,9 +10,11 @@ vol() { # nom, réglages JSON
   adb shell "am start -W -n $P/.MainActivity --es essai '$2'"
   for i in $(seq 60); do sleep 3; adb logcat -d -s PleinCiel | grep -q "ESSAI en vol" && break; done
   echo "$1 : attente du vol $((i * 3)) s"; sleep 14; adb exec-out screencap -p > "captures/$1.png"
-  { echo "== $1"; adb shell dumpsys meminfo $P | grep -E "TOTAL PSS|TOTAL:|Graphics|Native Heap"; adb shell ps -A -o NAME,RSS | grep -iE "pleinciel|sandboxed"; for q in $(adb shell ps -A -o PID,NAME | grep -i sandboxed_process | awk '{print $1}'); do adb shell dumpsys meminfo $q | grep -E "TOTAL PSS"; done; } | tee -a captures/memoire.txt
+  { echo "== $1"; adb shell dumpsys meminfo $P | grep -E "TOTAL PSS|TOTAL:|Graphics|Native Heap"; adb shell ps -A -o NAME,RSS | grep -iE "pleinciel|sandboxed"; } | tee -a captures/memoire.txt
   adb logcat -d -s PleinCiel | tail -40 | tee "captures/$1.txt"
-  grep -q "ESSAI en vol" "captures/$1.txt" || { echo "== $1 : pas de vol, journal des plantages"; adb shell dumpsys activity exit-info $P | head -40; adb logcat -d -b system,events -t 6000 | grep -iE "pleinciel|webview" | grep -iE "kill|died|crash|anr|exit|force|package|finish|destroy" | tail -40; adb logcat -d -b crash,main -t 4000 | grep -iE "FATAL|SIGSEGV|SIGABRT|lowmemorykiller|Render process|has died|Killing|backtrace|#0[0-9]" | tail -40; return 1; }
+  # (pas de dumpsys sur le processus d'affichage : son bac à sable refuse l'appel et Android le ferme)
+  adb logcat -d -s PleinCiel | grep -m3 "Uncaught" && { echo "== $1 : erreur du jeu"; return 1; }
+  adb logcat -d -s PleinCiel | grep -q "ESSAI en vol" || { echo "== $1 : pas de vol, journal des plantages"; adb shell dumpsys activity exit-info $P | head -40; adb logcat -d -b system,events -t 6000 | grep -iE "pleinciel|webview" | grep -iE "kill|died|crash|anr|exit|force|package|finish|destroy" | tail -40; adb logcat -d -b crash,main -t 4000 | grep -iE "FATAL|SIGSEGV|SIGABRT|lowmemorykiller|Render process|has died|Killing|backtrace|#0[0-9]" | tail -40; return 1; }
 }
 # sur un appareil tout neuf, les services Google redémarrent peu après l'allumage et Android ferme alors les applications
 # qui utilisent leurs polices (la WebView le fait) : dans ce seul cas, on le signale et on refait l'essai une fois
