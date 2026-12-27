@@ -46,7 +46,7 @@ Si le téléphone se coupe, le jeu se met en pause et le QR code revient. Le cod
 
 Onglet « Balade » du menu : choisis un lieu ou cherche une rue, ou entre dans le terminal de l'aéroport choisi. Le bouton VOITURE en fait venir une ; on peut aussi monter dans une voiture garée. Devant une porte d'embarquement, EMBARQUER lance le vol.
 
-L'emplacement, la forme au sol et le nom des rues viennent des cartes. Les hauteurs sont mesurées quand la source les donne, estimées sinon. Les façades sont dessinées dans le style de la région, ce ne sont pas des photos. L'intérieur des terminaux suit leur contour réel, mais son aménagement est imaginé.
+L'emplacement, la forme au sol et le nom des rues viennent des cartes. Les hauteurs sont mesurées quand la source les donne, estimées sinon. La couleur des murs est relevée sur des photos de rue libres là où il en existe (surtout le long des grandes rues de La Réunion et du Haut-Rhin) ; ailleurs, les murs restent dans des tons neutres plutôt que d'inventer une couleur. Les fenêtres et les détails sont dessinés, ce ne sont pas des photos. L'intérieur des terminaux suit leur contour réel, mais son aménagement est imaginé.
 
 ## Commandes
 
@@ -137,6 +137,7 @@ Code sous licence MIT. Données et composants :
 - Aéroports et pistes : [OurAirports](https://ourairports.com/data/), domaine public.
 - Voies de circulation et bâtiments : © les contributeurs d'OpenStreetMap et Overture Maps Foundation, ODbL.
 - Rues et bâtiments de La Réunion et du Haut-Rhin, relief fin et photos aériennes : IGN (BD TOPO, RGE ALTI, BD ORTHO), Licence Ouverte 2.0.
+- Couleur des façades : relevée sur les photos de rue de [Panoramax](https://panoramax.fr) (IGN et contributeurs), Licence Ouverte 2.0 et CC BY-SA 4.0. Aucune photo n'est reprise dans le jeu.
 - Hauteur des bâtiments à Maurice : Google Open Buildings 2.5D Temporal, CC BY 4.0.
 - Compagnies : [OpenFlights](https://openflights.org/data), ODbL.
 - Voix : modèle [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), Apache 2.0.
