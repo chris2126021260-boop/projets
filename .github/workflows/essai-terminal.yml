@@ -1,0 +1,57 @@
+# Essai provisoire : cherche ce qui arrête l'appareil simulé pendant la balade (application déjà construite)
+name: Essai de la balade
+on:
+  push:
+    branches: [claude/practical-cannon-zb4lxh]
+    paths: [.github/workflows/essai-terminal.yml]
+permissions: { contents: read, actions: read }
+jobs:
+  balade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: terminal-a, gpu: swiftshader_indirect, reglage: '{"q":1,"h":14,"ap":"FMEE","bal_":[0,0,"",false,"FMEE"]}' }
+          - { nom: terminal-b, gpu: swiftshader_indirect, reglage: '{"q":1,"h":14,"ap":"FMEE","bal_":[0,0,"",false,"FMEE"]}' }
+          - { nom: terminal-angle, gpu: swangle_indirect, reglage: '{"q":1,"h":14,"ap":"FMEE","bal_":[0,0,"",false,"FMEE"]}' }
+          - { nom: terminal-leger, gpu: swiftshader_indirect, reglage: '{"q":0,"h":14,"ap":"FMEE","bal_":[0,0,"",false,"FMEE"]}' }
+          - { nom: terminal-cdg, gpu: swiftshader_indirect, reglage: '{"q":1,"h":14,"ap":"LFPG","bal_":[0,0,"",false,"LFPG"]}' }
+          - { nom: rue, gpu: swiftshader_indirect, reglage: '{"q":1,"h":14,"bal_":[48.0772,7.3577,"Colmar"]}' }
+    steps:
+      - name: Application
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17959874121/zip > a.zip
+          if unzip -l a.zip | grep -q ' plein-ciel.apk$'; then unzip -q a.zip && rm a.zip; else mv a.zip plein-ciel.apk; fi
+          ls -l plein-ciel.apk
+          cat > essai.sh <<'S'
+          #!/bin/bash
+          P=fr.pleinciel.app; adb() { timeout -k 5 ${T:-60} "$(type -P adb)" "$@"; }
+          T=400 adb install -r plein-ciel.apk || exit 1
+          sleep 25
+          for n in 1 2 3; do
+            adb shell am force-stop $P; adb logcat -c; adb shell "am start -W -n $P/.MainActivity --es essai '$REGLAGE'" >/dev/null
+            for i in $(seq 40); do sleep 3; adb logcat -d -s PleinCiel | grep -q "ESSAI en vol" && break; done
+            echo "ESSAI $NOM $n : prêt en $((i*3)) s"
+            for k in 1 2 3 4 5; do sleep 9; T=20 adb shell true && echo "  vivant $((k*9)) s" || { echo "  MORT $((k*9)) s"; adb logcat -d | tail -5; sudo dmesg | grep -iE "segfault|trap|qemu|Code:" | tail -8; exit 1; }; done
+            adb logcat -d | grep -E "PleinCiel|chromium|EGL|GLES|gfxstream|emuglConfig" | grep -v "absent :" | tail -12 | cut -c1-260
+          done
+          S
+          chmod +x essai.sh
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env: { NOM: "${{ matrix.nom }}", REGLAGE: "${{ matrix.reglage }}" }
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disk-size: 9G
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none
+          script: ./essai.sh
