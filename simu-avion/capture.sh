@@ -18,7 +18,12 @@ page() {
   touch captures/vole; wait $e || r=1; adb logcat -d -s PleinCiel AndroidRuntime | tail -15; return $r
 }
 if [ "$1" = page ]; then # essai à part, le premier : son résultat se voit sans attendre les autres
-  pip install -q --break-system-packages playwright 2>/dev/null; page; G=$?; rm -f captures/vole; exit $G
+  pip install -q --break-system-packages playwright 2>/dev/null; page; G=$?
+  if [ $G != 0 ]; then # voir « essai » plus bas : Android tout neuf ferme parfois l'application
+    adb shell dumpsys activity exit-info $P | head -20
+    adb shell dumpsys activity exit-info $P | grep -q "FontsProvider in dying proc" && echo "::warning::page : services Google redémarrés, essai refait" && sleep 20 && { page; G=$?; }
+  fi
+  rm -f captures/vole; exit $G
 fi
 vol() { # nom, réglages JSON
   vivant
