@@ -1,0 +1,10 @@
+numpy
+pillow
+scipy
+rasterio
+requests
+duckdb
+pyarrow
+shapely
+pyproj
+py7zr
