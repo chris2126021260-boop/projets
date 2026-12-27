@@ -57,7 +57,12 @@ def attendre(quoi, test, duree=100, refaire=None):
 
 attendre("menu reçu de la télé", lambda: "volet" in vu and "data-av" in vu["volet"][2] and vu["menu"][0] == 0)
 dire("c", "menu", "#voler")
-attendre("vol lancé depuis le téléphone", lambda: vu.get("hud", [1])[0] == 0 and "data-a" in vu["cmd"][2])
+debut = time.time()  # la machine d'essai va parfois deux fois moins vite : on laisse du temps, mais on signale la lenteur
+attendre("vol lancé depuis le téléphone", lambda: vu.get("hud", [1])[0] == 0 and "data-a" in vu["cmd"][2], 200)
+mis = round(time.time() - debut)
+print(f"vol prêt en {mis} s", flush=True)
+if mis > 100:
+    print(f"::warning::mode télé : le vol a mis {mis} s à démarrer", flush=True)
 attendre("manette des gaz", lambda: "gaz" in vu and vu["gaz"][1] not in ("", "0", "0 %"), 90, lambda: dire("g", 0.3))
 dire("j", 0.5, 0.5, 0)
 time.sleep(3)
