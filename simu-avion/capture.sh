@@ -1,11 +1,15 @@
 #!/bin/bash
 # Essai sur émulateur : lance un vol, prend des captures, mesure la mémoire. Échoue si le vol ne démarre pas.
 mkdir -p captures
+# si l'appareil simulé s'arrête, chaque commande échoue vite au lieu d'attendre jusqu'à la limite de l'essai
+adb() { timeout -k 5 $([ "$1" = install ] && echo 400 || echo 60) "$(type -P adb)" "$@"; }
+vivant() { adb shell true || { echo "::error::l'appareil simulé ne répond plus"; exit 1; }; }
 adb install -r plein-ciel.apk || exit 1
 P=fr.pleinciel.app
 adb shell settings put secure immersive_mode_confirmations confirmed # pas de bulle d'aide sur les captures
 adb shell settings put global hide_error_dialogs 1 # ni de message sur une autre application
 vol() { # nom, réglages JSON
+  vivant
   adb shell am force-stop $P; adb logcat -c
   adb shell "am start -W -n $P/.MainActivity --es essai '$2'"
   for i in $(seq 60); do sleep 3; adb logcat -d -s PleinCiel | grep -q "ESSAI en vol" && break; done
@@ -26,9 +30,6 @@ essai() {
 }
 essai cdg '{"ap":"LFPG","dep":"finale","av":"a388","cie":"Air France","q":1,"vue":"poursuite"}'; A=$?
 essai reunion '{"ap":"FMEE","dep":"piste","av":"b789","cie":"Air Austral","q":0,"vue":"cockpit"}'; B=$?
-# balade : une rue, puis l'intérieur d'un terminal
-essai rue '{"q":1,"h":14,"bal_":[48.0772,7.3577,"Colmar"]}'; V=$?
-essai terminal '{"q":1,"h":14,"ap":"FMEE","bal_":[0,0,"",false,"FMEE"]}'; W=$?
 # mode télé : l'application sert le jeu, l'essai joue le rôle du téléphone
 tele() { # nom, réglage de lancement
   adb shell am force-stop $P; adb logcat -c
@@ -73,11 +74,24 @@ ecran() {
   adb logcat -d -s PleinCielEcran | grep -q "images affichées" || r=1; return $r
 }
 direct && ecran; F=$?; rm -f captures/coupe captures/flux.pickle
+# le projecteur ouvre seulement une page web : Chrome, sur le PC, joue son navigateur
+page() {
+  vivant; rm -f captures/vole; adb shell am force-stop $P; adb logcat -c; adb shell am start -W -n $P/.MainActivity --ez projeter true
+  for i in $(seq 20); do sleep 2; Q=$(adb logcat -d -s PleinCiel | grep -o "serveur local, port [0-9]*" | grep -o "[0-9]*$" | tail -1); [ -n "$Q" ] && break; done
+  sleep 3; adb exec-out screencap -p > captures/page-adresse.png; adb forward tcp:18080 tcp:$Q
+  timeout 420 python3 outils/essai-page.py 18080 captures & local e=$!
+  sleep 8; timeout 330 python3 outils/essai-tele.py 18080 "adb exec-out screencap -p > captures/page-telephone.png; touch captures/vole; sleep 45"; local r=$?
+  touch captures/vole; wait $e || r=1; adb logcat -d -s PleinCiel AndroidRuntime | tail -15; return $r
+}
+pip install -q --break-system-packages playwright 2>/dev/null; page; G=$?; rm -f captures/vole
+# balade : une rue, puis l'intérieur d'un terminal
+essai rue '{"q":1,"h":14,"bal_":[48.0772,7.3577,"Colmar"]}'; V=$?
+essai terminal '{"q":1,"h":14,"ap":"FMEE","bal_":[0,0,"",false,"FMEE"]}'; W=$?
 # petites images dans le journal, pour vérifier d'un coup d'œil
 python3 - <<'PY'
 import base64, glob, io
 from PIL import Image
-for f in sorted(glob.glob("captures/tele-*.png") + glob.glob("captures/projecteur-*.png") + glob.glob("captures/direct-*.png") + glob.glob("captures/ecran-*.png")):
+for f in sorted(glob.glob("captures/tele-*.png") + glob.glob("captures/projecteur-*.png") + glob.glob("captures/direct-*.png") + glob.glob("captures/ecran-*.png") + glob.glob("captures/page-*.png")):
     i = Image.open(f).convert("RGB")
     i.thumbnail((720, 720))
     b = io.BytesIO()
@@ -85,4 +99,4 @@ for f in sorted(glob.glob("captures/tele-*.png") + glob.glob("captures/projecteu
     print("IMAGE", f, base64.b64encode(b.getvalue()).decode())
 PY
 [ -n "$GITHUB_ACTIONS" ] && echo "::notice title=Memoire Android::$(tr '\n' ';' < captures/memoire.txt | tr -s ' ')"
-exit $((A + B + V + W + C + D + F))
+exit $((A + B + V + W + C + D + F + G))

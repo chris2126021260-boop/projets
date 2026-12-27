@@ -53,6 +53,9 @@ public class MainActivity extends Activity {
     /** Liaison directe avec l'application du projecteur. */
     private Diffusion diffusion;
     private boolean vers;
+    /** Le navigateur du projecteur, quand il a ouvert la page. */
+    private Serveur.Vue page;
+    private boolean parPage;
     private int rates;
     /** Dernier état dit à la page du téléphone, redit quand elle finit de s'ouvrir après la liaison. */
     private String dit;
@@ -136,6 +139,7 @@ public class MainActivity extends Activity {
                 if (ICI.equals(h) && "/projecteur".equals(p)) { // celui de la dernière fois
                     rates = 0;
                     vers = true;
+                    ailleurs();
                     diffuser();
                     return true;
                 }
@@ -181,6 +185,30 @@ public class MainActivity extends Activity {
                         Diffusion d = diffusion;
                         if (d != null) d.son(hz, c);
                     };
+                    s.flux = new Serveur.Flux() {
+                        @Override
+                        public void arrive(Serveur.Vue v) {
+                            runOnUiThread(() -> {
+                                if (serveur != s || isDestroyed()) {
+                                    v.fermer();
+                                    return;
+                                }
+                                ailleurs();
+                                MainActivity.this.page = v;
+                                vers = parPage = true;
+                                diffuser();
+                            });
+                        }
+
+                        @Override
+                        public void parti(Serveur.Vue v) {
+                            runOnUiThread(() -> {
+                                if (MainActivity.this.page != v) return;
+                                MainActivity.this.page = null;
+                                if (diffusion != null) diffusion.finir(false);
+                            });
+                        }
+                    };
                     if (vers) diffuser();
                     else projeter();
                 });
@@ -200,6 +228,7 @@ public class MainActivity extends Activity {
         projecteur().edit().putString("h", a).putInt("p", Integer.parseInt(p)).putString("c", c).apply();
         rates = 0;
         vers = true;
+        ailleurs();
         if (serveur == null || !partage) relier(true, page());
         else diffuser();
         return true;
@@ -218,6 +247,23 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.simuEcran && window.simuEcran('" + etat + "')", null);
     }
 
+    /** Un autre écran prend la suite : la page qui montrait le jeu le dit et n'insiste pas. */
+    private void ailleurs() {
+        Serveur.Vue v = page;
+        page = null;
+        parPage = false;
+        if (v == null) return;
+        new Thread(() -> {
+            try {
+                v.ecrire(9, new byte[0]);
+                v.vider();
+                Thread.sleep(300);
+            } catch (IOException | InterruptedException ignore) {
+            }
+            v.fermer();
+        }).start();
+    }
+
     /** Envoie le jeu au projecteur, et recommence un moment si la liaison se coupe. */
     private void diffuser() {
         h.removeCallbacks(encore);
@@ -229,7 +275,8 @@ public class MainActivity extends Activity {
         }
         SharedPreferences p = projecteur();
         dire("essai");
-        diffusion = new Diffusion(this, p.getString("h", ""), p.getInt("p", 0), p.getString("c", ""), new Diffusion.Suivi() {
+        boolean web = page != null;
+        Diffusion.Suivi suivi = new Diffusion.Suivi() {
             @Override
             public void pret(Diffusion d) {
                 if (d != diffusion) return;
@@ -244,11 +291,18 @@ public class MainActivity extends Activity {
                 if (d != diffusion) return;
                 diffusion = null;
                 son(false);
+                if (web) { // la page se reliera d'elle-même si elle est encore ouverte
+                    page = null;
+                    vers = false;
+                    dire("page");
+                    return;
+                }
                 if (refus) vers = false;
                 dire(refus ? "refus" : ++rates > 4 && dehors == null || rates > 60 ? "absent" : "essai");
                 if (!refus && rates <= 60) h.postDelayed(encore, 2000);
             }
-        });
+        };
+        diffusion = web ? new Diffusion(this, page, suivi) : new Diffusion(this, p.getString("h", ""), p.getInt("p", 0), p.getString("c", ""), suivi);
         if (wifi == null) {
             WifiManager w = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
             if (w != null) wifi = w.createWifiLock(Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY : WifiManager.WIFI_MODE_FULL_HIGH_PERF, "pleinciel");
@@ -265,6 +319,8 @@ public class MainActivity extends Activity {
 
     private void couper() {
         dit = null;
+        page = null;
+        parPage = false;
         h.removeCallbacks(encore);
         if (diffusion != null) {
             Diffusion d = diffusion;
@@ -295,7 +351,7 @@ public class MainActivity extends Activity {
             if (dehors == null) return;
             if (dehors.getParent() != null) ((ViewGroup) dehors.getParent()).removeView(dehors);
             pause(dehors);
-            if (!vers) dire("perdu");
+            if (!vers) dire(parPage ? "page" : "perdu");
             projeter();
         });
         try {

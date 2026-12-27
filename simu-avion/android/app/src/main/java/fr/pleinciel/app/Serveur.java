@@ -43,6 +43,13 @@ final class Serveur {
         void recevoir(int hz, byte[] c);
     }
 
+    /** Le navigateur d'un projecteur veut l'image du jeu (page /v). */
+    interface Flux {
+        void arrive(Vue v);
+
+        void parti(Vue v);
+    }
+
     private static final String LETTRES = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int MAX_MESSAGE = 1 << 20, MAX_LIENS = 24;
 
@@ -56,6 +63,7 @@ final class Serveur {
     private final AtomicInteger suivant = new AtomicInteger(), ouverts = new AtomicInteger();
     private Lien tele;
     volatile Son son;
+    volatile Flux flux;
 
     Serveur(Fichiers fichiers, File appli, boolean partage, int... ports) throws IOException {
         this.fichiers = fichiers;
@@ -172,6 +180,20 @@ final class Serveur {
                     Son r = son;
                     if (r != null && c.length > 0) r.recevoir(hz, c);
                 }
+            } else if (chemin.equals("/flux")) {
+                Flux f = partage ? flux : null;
+                if (f == null) h.clear();
+                if (!accepter(o, h)) return;
+                s.setSendBufferSize(192 * 1024); // petit : le retard se voit tout de suite, au lieu de s'accumuler
+                s.setSoTimeout(15000); // la page donne un signe de vie chaque seconde
+                Vue v = new Vue(s, o);
+                f.arrive(v);
+                try {
+                    DataInputStream d = new DataInputStream(e);
+                    while (lireOctets(d, null) != null) ;
+                } finally {
+                    f.parti(v);
+                }
             } else if (chemin.equals("/e") || chemin.equals("/plein-ciel-ecran.apk")) { // la petite application du projecteur
                 if (chemin.equals("/e")) tete(o, "302 Found", "text/plain", 0, "/plein-ciel-ecran.apk");
                 else {
@@ -193,7 +215,9 @@ final class Serveur {
                 tete(o, "200 OK", "application/json", b.length, null);
                 if (corps) o.write(b);
             } else if (chemin.equals("/") && args.isEmpty()) {
-                tete(o, "302 Found", "text/plain", 0, partage || local ? "/?tele=1" : "/m");
+                tete(o, "302 Found", "text/plain", 0, local ? "/?tele=1" : partage ? "/v" : "/m");
+            } else if (chemin.equals("/3d")) {
+                tete(o, "302 Found", "text/plain", 0, "/?tele=1");
             } else if ((chemin.equals("/appli") || chemin.equals("/plein-ciel.apk")) && appli != null) {
                 if (chemin.equals("/appli")) tete(o, "302 Found", "text/plain", 0, "/plein-ciel.apk");
                 else {
@@ -203,7 +227,7 @@ final class Serveur {
                     }
                 }
             } else {
-                String p = chemin.equals("/") ? "/index.html" : chemin.equals("/m") ? "/manette.html" : chemin;
+                String p = chemin.equals("/") ? "/index.html" : chemin.equals("/m") ? "/manette.html" : chemin.equals("/v") ? "/ecran.html" : chemin;
                 if (p.contains("..") || p.indexOf('\0') >= 0) throw new IOException("chemin refusé");
                 try (InputStream f = fichiers.ouvrir(p)) {
                     tete(o, "200 OK", type(p), -1, null);
@@ -372,7 +396,7 @@ final class Serveur {
             for (int i = 0; i < c.length; i++) c[i] ^= k[i & 3];
             if (op == 8) return null;
             if (op == 9) {
-                l.file(10, c);
+                if (l != null) l.file(10, c);
                 continue;
             }
             if (op == 10) continue;
@@ -383,6 +407,41 @@ final class Serveur {
             }
             if ((a & 128) != 0) return c;
             tout = c;
+        }
+    }
+
+    /** La page d'un projecteur, qui reçoit l'image et le son : un octet pour la nature du message, puis son contenu. */
+    static final class Vue {
+        private final Socket s;
+        private final OutputStream o;
+
+        Vue(Socket s, OutputStream o) {
+            this.s = s;
+            this.o = o;
+        }
+
+        synchronized void ecrire(int type, byte[] c) throws IOException {
+            int n = c.length + 1;
+            o.write(130);
+            if (n < 126) o.write(n);
+            else if (n < 65536) {
+                o.write(126);
+                o.write(n >>> 8);
+                o.write(n);
+            } else {
+                o.write(127);
+                for (int i = 7; i >= 0; i--) o.write(i > 3 ? 0 : n >>> 8 * i);
+            }
+            o.write(type);
+            o.write(c);
+        }
+
+        synchronized void vider() throws IOException {
+            o.flush();
+        }
+
+        void fermer() {
+            Serveur.fermer(s);
         }
     }
 

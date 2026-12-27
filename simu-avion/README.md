@@ -32,12 +32,13 @@ Puis ouvre `http://localhost:8000`.
 
 La télé montre le jeu sans les touches. Le téléphone devient la télécommande : joysticks, gaz, boutons, menus, marche à pied. Les deux appareils doivent être sur le même Wi-Fi ; Internet n'est pas utilisé.
 
-- **Vidéoprojecteur ou petit appareil Android (1 Go de RAM suffit)** : on y installe seulement « Plein Ciel Écran », une application minuscule. Dans Plein Ciel sur le téléphone, touche « Télé, projecteur » : l'adresse à ouvrir sur le projecteur s'affiche (elle finit par `/e`). Ouvre ensuite « Plein Ciel Écran » et vise son QR code avec le téléphone. Le téléphone calcule le jeu et envoie l'image et le son par le Wi-Fi ; les boutons restent sur le téléphone. Ce n'est pas une copie de l'écran du téléphone. Si la liaison se coupe, le jeu se met en pause, la liaison revient toute seule et la partie est gardée.
+- **Vidéoprojecteur ou télé, rien à installer (1 Go de RAM suffit)** : dans Plein Ciel sur le téléphone, touche « Télé, projecteur ». Une adresse s'affiche, par exemple `192.168.1.20:8080` : tape-la dans le navigateur du projecteur. Le jeu s'y affiche sans les boutons ; appuie sur OK pour le son et le plein écran. Le téléphone calcule le jeu et envoie l'image et le son par le Wi-Fi. Ce n'est pas une copie de l'écran du téléphone. Si la page se ferme, le jeu se met en pause ; rouvre-la et la partie reprend.
+- **Si ce navigateur est trop ancien pour la vidéo** : ajoute `/e` à l'adresse pour installer « Plein Ciel Écran », une application minuscule, puis vise son QR code avec le téléphone.
 - **Câble HDMI ou Miracast** : « Télé, projecteur », puis « Choisir l'écran ». Le jeu s'y affiche aussi sans les boutons.
 - **Télé Android, Google TV ou Fire TV** : installe la même application sur la télé et ouvre-la. Elle affiche un QR code. Vise-le avec l'appareil photo du téléphone : la télécommande s'ouvre dans le navigateur, rien à installer (iPhone compris).
-- **Autre télé, ou ordinateur branché à la télé** : dans l'application du téléphone, touche « Télé, projecteur », puis tape l'adresse affichée dans le navigateur de la télé. Le navigateur doit savoir afficher la 3D (WebGL 2), ce que beaucoup de télés ne font pas ou font lentement.
+- **Autre télé, ou ordinateur branché à la télé** : dans l'application du téléphone, touche « Télé, projecteur », puis tape l'adresse affichée suivie de `/3d` dans son navigateur : c'est lui qui fait alors tourner le jeu. Le navigateur doit savoir afficher la 3D (WebGL 2), ce que beaucoup de télés ne font pas ou font lentement.
 
-Pour installer l'application sur la télé sans clé USB : « Télé, projecteur » sur le téléphone, puis ouvre sur la télé l'adresse affichée en remplaçant `/e` par `/appli`.
+Pour installer l'application sur la télé sans clé USB : « Télé, projecteur » sur le téléphone, puis ouvre sur la télé l'adresse affichée suivie de `/appli`.
 
 Si le téléphone se coupe, le jeu se met en pause et le QR code revient. Le code change à chaque ouverture du jeu, et une télécommande sans le bon code est refusée. Le serveur ne tourne que pendant le mode télé.
 

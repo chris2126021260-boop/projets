@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Relie le jeu à l'application « Plein Ciel Écran » d'un projecteur : un écran virtuel, propre au jeu, est filmé puis
+ * Relie le jeu à l'application « Plein Ciel Écran » d'un projecteur, ou à la page /v de son navigateur : un écran virtuel, propre au jeu, est filmé puis
  * envoyé par le Wi-Fi. L'écran du téléphone n'est jamais copié. Messages : [type][taille][contenu], voir EcranActivity.
  */
 final class Diffusion {
@@ -38,6 +38,12 @@ final class Diffusion {
 
         /** refus : le projecteur ne reconnaît pas le code. */
         void fini(Diffusion d, boolean refus);
+    }
+
+    private interface Sortie {
+        void ecrire(int type, byte[] c) throws IOException;
+
+        void vider() throws IOException;
     }
 
     private static final int L = 1280, H = 720, MAX_ATTENTE = 14;
@@ -55,6 +61,10 @@ final class Diffusion {
     private final Handler principal = new Handler(Looper.getMainLooper());
     private final Suivi suivi;
     private final Socket s = new Socket();
+    /** La page du projecteur, sinon null. Elle a besoin de l'heure de chaque image. */
+    private final Serveur.Vue page;
+    private volatile boolean coupe;
+    private long debut = -1;
     private final LinkedBlockingQueue<Message> file = new LinkedBlockingQueue<>(400);
     private final AtomicInteger images = new AtomicInteger();
     private HandlerThread fil;
@@ -67,6 +77,7 @@ final class Diffusion {
 
     Diffusion(Context x, String hote, int port, String code, Suivi suivi) {
         this.suivi = suivi;
+        page = null;
         Thread t = new Thread(() -> {
             boolean refus = false;
             try {
@@ -87,9 +98,19 @@ final class Diffusion {
                     refus = true;
                     throw new IOException("code refusé");
                 }
-                Thread ecrit = new Thread(() -> ecrire(o), "pleinciel-diffusion");
-                ecrit.setDaemon(true);
-                ecrit.start();
+                envoyer(new Sortie() {
+                    @Override
+                    public void ecrire(int type, byte[] c) throws IOException {
+                        o.writeByte(type);
+                        o.writeInt(c.length);
+                        o.write(c);
+                    }
+
+                    @Override
+                    public void vider() throws IOException {
+                        o.flush();
+                    }
+                });
                 principal.post(() -> demarrer(x));
                 while (e.read() >= 0) ; // le projecteur donne un signe de vie chaque seconde
             } catch (IOException | RuntimeException e) {
@@ -98,6 +119,30 @@ final class Diffusion {
             boolean non = refus;
             principal.post(() -> finir(non));
         }, "pleinciel-projecteur");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** Vers le navigateur du projecteur, qui vient d'ouvrir la page. */
+    Diffusion(Context x, Serveur.Vue page, Suivi suivi) {
+        this.suivi = suivi;
+        this.page = page;
+        envoyer(new Sortie() {
+            @Override
+            public void ecrire(int type, byte[] c) throws IOException {
+                page.ecrire(type, c);
+            }
+
+            @Override
+            public void vider() throws IOException {
+                page.vider();
+            }
+        });
+        principal.post(() -> demarrer(x));
+    }
+
+    private void envoyer(Sortie o) {
+        Thread t = new Thread(() -> ecrire(o), "pleinciel-diffusion");
         t.setDaemon(true);
         t.start();
     }
@@ -129,7 +174,7 @@ final class Diffusion {
                     try {
                         ByteBuffer t = m.getOutputBuffer(i);
                         t.position(b.offset).limit(b.offset + b.size);
-                        image(m, t, b.flags);
+                        image(m, t, b.flags, b.presentationTimeUs);
                         m.releaseOutputBuffer(i, false);
                     } catch (IllegalStateException e) {
                         Log.i("PleinCiel", "image tardive"); // en cours d'arrêt
@@ -160,7 +205,7 @@ final class Diffusion {
         }
     }
 
-    private void image(MediaCodec m, ByteBuffer t, int drapeaux) {
+    private void image(MediaCodec m, ByteBuffer t, int drapeaux, long us) {
         if ((drapeaux & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
             byte[] c = new byte[t.remaining() + 4];
             ByteBuffer.wrap(c).putShort((short) L).putShort((short) H).put(t);
@@ -181,8 +226,11 @@ final class Diffusion {
             }
             return;
         }
-        byte[] c = new byte[t.remaining()];
-        t.get(c);
+        int e = page == null ? 0 : 4;
+        byte[] c = new byte[t.remaining() + e];
+        if (debut < 0) debut = us;
+        if (e > 0) ByteBuffer.wrap(c).putInt((int) ((us - debut) / 100)); // en dixièmes de milliseconde
+        t.get(c, e, c.length - e);
         images.incrementAndGet();
         if (!file.offer(new Message(1, c))) images.decrementAndGet();
     }
@@ -196,16 +244,14 @@ final class Diffusion {
         if (images.get() <= MAX_ATTENTE) file.offer(new Message(2, c));
     }
 
-    private void ecrire(DataOutputStream o) {
+    private void ecrire(Sortie o) {
         try {
-            while (!s.isClosed()) {
+            while (!coupe) {
                 Message m = file.poll(1, TimeUnit.SECONDS);
                 if (m == null) m = new Message(4, new byte[0]);
-                o.writeByte(m.type);
-                o.writeInt(m.c.length);
-                o.write(m.c);
+                o.ecrire(m.type, m.c);
                 if (m.type == 1) images.decrementAndGet();
-                if (file.isEmpty()) o.flush();
+                if (file.isEmpty()) o.vider();
             }
         } catch (IOException | InterruptedException e) {
             fermer();
@@ -213,6 +259,8 @@ final class Diffusion {
     }
 
     private void fermer() {
+        coupe = true;
+        if (page != null) page.fermer();
         try {
             s.close();
         } catch (IOException ignore) {
