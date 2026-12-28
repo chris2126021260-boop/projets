@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "allo",
+  "main": "src/index.js",
+  "compatibility_date": "2026-06-01",
+  "keep_vars": true,
+  "ai": { "binding": "AI" },
+  "durable_objects": {
+    "bindings": [{ "name": "STANDARD", "class_name": "Standard" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Standard"] }],
+  "vars": { "FUSEAU": "Europe/Paris" }
+}

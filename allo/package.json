@@ -1,0 +1,25 @@
+{
+  "name": "allo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Allô : une IA avec son propre numéro de téléphone, qui t'appelle pour te réveiller.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "MOT_DE_PASSE": { "description": "Le mot de passe de ta page de réglages. Invente-le : **10 caractères minimum**." },
+      "MON_NUMERO": { "description": "Ton numéro, au format international : `+33612345678`. C'est le seul que l'IA peut appeler." },
+      "TWILIO_ACCOUNT_SID": { "description": "Commence par `AC`, sur l'accueil de la console Twilio. Pas encore de compte ? Écris `plus-tard`." },
+      "TWILIO_AUTH_TOKEN": { "description": "Juste à côté du précédent dans la console Twilio. Sinon, écris `plus-tard`." },
+      "TWILIO_NUMERO": { "description": "Le numéro de l'IA, acheté chez Twilio, au format `+33…` ou `+1…`. Sinon, écris `plus-tard`." }
+    }
+  }
+}

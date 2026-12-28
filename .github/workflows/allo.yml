@@ -1,0 +1,27 @@
+name: Allô
+
+on:
+  push:
+    paths: ["allo/**", ".github/workflows/allo.yml"]
+  pull_request:
+    paths: ["allo/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: allo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - name: Vérifier que Cloudflare accepte le projet (sans publier)
+        run: npx wrangler deploy --dry-run
