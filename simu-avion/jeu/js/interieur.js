@@ -1,6 +1,6 @@
 // Intérieur des aérogares : les murs suivent l'emprise réelle du terminal, le mobilier est disposé selon la forme du bâtiment.
 import * as T from '../lib/three.js'; import {mat,FIN,U,VS_POLY,FACADE} from './monde3d.js';
-const {PI,sin,cos,min,max,abs,hypot,floor,round,sqrt,atan2,ceil}=Math,cl=(x,a=0,b=1)=>x<a?a:x>b?b:x,rad=PI/180;
+const {PI,sin,cos,min,max,abs,hypot,floor,round,sqrt,atan2,ceil,exp,sign}=Math,cl=(x,a=0,b=1)=>x<a?a:x>b?b:x,rad=PI/180;
 const dans=(p,x,z)=>{let k=false;for(let i=0,j=p.length-2;i<p.length;j=i,i+=2)if(p[i+1]>z!==p[j+1]>z&&x<(p[j]-p[i])*(z-p[i+1])/(p[j+1]-p[i+1])+p[i])k=!k;return k};
 const hasard=g=>()=>{g=g+0x6D2B79F5|0;let t=Math.imul(g^g>>>15,1|g);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const col=h=>{const c=new T.Color(h);return[c.r,c.g,c.b]},K={};const C=h=>K[h]??=col(h);
@@ -31,14 +31,14 @@ const VS_O=`attribute vec4 q;varying vec4 vQ;uniform vec3 uO;void main(){vQ=q;gl
 /* ---------- voyageurs : un corps articulé, une seule géométrie pour tous ---------- */
 const VS_P=`attribute vec4 iM,iP;attribute vec3 cz;varying vec3 vR,vN,vC;varying float vY;uniform vec3 uO;float h(float a){return fract(sin(iP.w*a+a)*43758.5);}
 vec3 pal(float r,float g){if(g<.5)return r<.35?vec3(.72,.47,.34):r<.6?vec3(.50,.29,.18):r<.8?vec3(.26,.14,.08):vec3(.80,.57,.44);if(g<1.5)return r<.16?vec3(.75,.75,.73):r<.3?vec3(.04,.06,.14):r<.42?vec3(.45,.05,.05):r<.54?vec3(.05,.20,.35):r<.66?vec3(.70,.45,.08):r<.78?vec3(.08,.22,.12):r<.9?vec3(.18,.18,.20):vec3(.55,.22,.30);if(g<2.5)return r<.4?vec3(.04,.07,.16):r<.65?vec3(.02,.02,.025):r<.85?vec3(.32,.26,.18):vec3(.22,.23,.25);if(g<3.5)return r<.5?vec3(.03,.018,.01):r<.75?vec3(.13,.06,.025):r<.9?vec3(.42,.27,.10):vec3(.35);if(g<4.5)return vec3(.03);return r<.3?vec3(.03,.10,.25):r<.55?vec3(.35,.03,.05):r<.8?vec3(.03):vec3(.42,.40,.10);}
-void main(){vec3 p=position,n=normal;float j=cz.y,s=sign(cz.z),pose=iP.z,mar=step(1.5,pose),t=uT*iP.x+iP.y,L=iM.w,m=mod(t,2.*max(L,.01)),sens=m<L?0.:3.14159265,av=mar*(L-abs(m-L));float ag=pose>2.5&&pose<3.5?1.:0.;
+void main(){vec3 p=position,n=normal;float j=cz.y,s=sign(cz.z),pose=iP.z,mar=step(1.5,pose)*iP.x,t=iP.y;float ag=pose>2.5&&pose<3.5?1.:0.;
  float ph=t*4.6;float a=0.,py=0.,pz=0.;float valise=step(5.5,j);
  if(valise>.5){if(pose!=2.||h(3.7)<.45)p*=0.;}
  if(j>.5&&j<2.5){if(pose==1.){if(j<1.5){a=1.5;py=.93;}else{p.z+=-.42;p.y+=.415;}}else{a=mar*sin(ph+s*1.5708)*.45;py=.93;if(j>1.5){float ge=mar*max(0.,-cos(ph+s*1.5708))*.8;float c=cos(-ge),q=sin(-ge);vec2 e=vec2(p.y-.50,p.z);p.yz=vec2(e.x*c-e.y*q+.50,e.x*q+e.y*c);}}}
  if(j>2.5&&j<3.5){py=1.38;a=pose==1.?.75:mar*sin(ph-s*1.5708)*.40+(ag>.5?.55:.04);if(pose==2.&&h(3.7)>=.45&&s>0.)a=-.35;}
  float c=cos(a),q=sin(a);if(a!=0.){vec2 e=vec2(p.y-py,p.z);p.yz=vec2(e.x*c+e.y*q+py,-e.x*q+e.y*c);n.yz=vec2(n.y*c+n.z*q,-n.y*q+n.z*c);}
  if(pose==1.)p.y-=.47;p.y+=mar*abs(cos(ph))*.025;float ta=.93+.13*h(5.1);p*=vec3(ta*(.95+.12*h(9.3)),ta,ta);
- float cap=iM.z+mar*sens;c=cos(cap);q=sin(cap);vec3 w=vec3(p.x*c-p.z*q,p.y,p.x*q+p.z*c);w.xz+=iM.xy+vec2(sin(iM.z),-cos(iM.z))*av;vN=vec3(n.x*c-n.z*q,n.y,n.x*q+n.z*c);vY=w.y;vC=pal(h(1.3+cz.x*2.1),cz.x);if(cz.x>.5&&cz.x<1.5&&ag>.5)vC=vec3(.02,.06,.20);vR=rel(w+uO);gl_Position=ecran(vR);}`;
+ float cap=iM.z;c=cos(cap);q=sin(cap);vec3 w=vec3(p.x*c-p.z*q,p.y,p.x*q+p.z*c);w.xz+=iM.xy;vN=vec3(n.x*c-n.z*q,n.y,n.x*q+n.z*c);vY=w.y;vC=pal(h(1.3+cz.x*2.1),cz.x);if(cz.x>.5&&cz.x<1.5&&ag>.5)vC=vec3(.02,.06,.20);vR=rel(w+uO);gl_Position=ecran(vR);}`;
 const FS_P=LUM+`varying vec3 vR,vN,vC;varying float vY;void main(){vec3 N=normalize(vN);gl_FragColor=vec4(brume(vC*ecl(N,vY)*(.85+.25*N.y)*1.15,vR),1.);${FIN}}`;
 let GP=null;function corpsV(q){if(GP)return GP;const P=[],N=[],Z=[],I=[],add=(g,x,y,z,sx,sy,sz,co,j,s=0,rx=0)=>{if(rx)g.rotateX(rx);g.scale(sx,sy,sz);g.translate(x,y,z);g.computeVertexNormals();const p=g.attributes.position,n=g.attributes.normal,b=P.length/3;P.push(...p.array);N.push(...n.array);for(let i=0;i<p.count;i++)Z.push(co,j,s);for(const i of g.index.array)I.push(b+i);g.dispose()};
   const n=q<1?5:q<2?7:9,cap=(r,l)=>new T.CapsuleGeometry(r,l,q<2?1:2,n),sph=r=>new T.SphereGeometry(r,n+1,n-1),bo=(a,b,c)=>new T.BoxGeometry(a,b,c);
@@ -195,12 +195,40 @@ class Terminal{
     const fa=(o,at,m,ord=0)=>{if(!o.I.length)return null;const G=new T.BufferGeometry();for(const[n,k,s]of at)G.setAttribute(n,new T.Float32BufferAttribute(o[k],s));G.setIndex(o.I);G.computeBoundingSphere();const c=G.boundingSphere.center;const e=new T.Mesh(G,m);e.renderOrder=ord;J.push(G);G.boundingSphere.center=c.clone().add(O);if(ord===9)G.boundingSphere.center=c;g.add(e);return e},at=[['position','P',3],['normal','N',3],['cou','C',3],['k','K',4]];
     const m=mat(VS,FS,{side:T.DoubleSide},{uO,uB,uYP,uTx:{value:tx}}),mv=this.mv=mat(VS_V,FS_V,{side:T.DoubleSide,transparent:true,depthWrite:false},{uO,uPers:I.uPers,uIn:{value:0}}),mo=mat(VS_O,FS_O,{transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4},{uO}),mf=mat(VS_POLY,FACADE,{side:T.DoubleSide},{uX:{value:1}});J.push(m,mv,mo,mf,tx);
     fa(this.g_,at,m);this.am=[];for(const[k,o]of A.m){const e=fa(o,at,m);if(e&&typeof k==='number'){const b=e.geometry.boundingSphere;this.am.push([e,b.center.x,b.center.z,b.radius])}}fa(A.O,[['position','P',3],['q','Q',4]],mo,1);fa(A.V,[['position','P',3],['normal','N',3],['pt','D',4]],mv,5);fa(this.F,[['position','P',3],['normal','N',3],['u3','U',3]],mf,9);
-    if(this.G.length){const b=corpsV(I.q),G=new T.InstancedBufferGeometry();G.index=b.index;for(const n of['position','normal','cz'])G.setAttribute(n,b.attributes[n]);const n=this.G.length/8,M=new Float32Array(n*4),P=new Float32Array(n*4);this.gens={G:Float32Array.from(this.G),M,P,o:G};G.setAttribute('iM',new T.InstancedBufferAttribute(M,4));G.setAttribute('iP',new T.InstancedBufferAttribute(P,4));G.instanceCount=0;const mp=mat(VS_P,FS_P,{side:T.DoubleSide},{uO,uB,uYP});const e=new T.Mesh(G,mp);e.frustumCulled=false;g.add(e);J.push(mp,{dispose(){G.index=null;for(const n of['position','normal','cz'])G.deleteAttribute(n);G.dispose()}})}
+    if(this.G.length){const b=corpsV(I.q),G=new T.InstancedBufferGeometry();G.index=b.index;for(const n of['position','normal','cz'])G.setAttribute(n,b.attributes[n]);const n=this.G.length/8,M=new Float32Array(n*4),P=new Float32Array(n*4);this.gens={G:Float32Array.from(this.G),M,P,o:G,vis:[],E:gensVivants(this.G)};G.setAttribute('iM',new T.InstancedBufferAttribute(M,4));G.setAttribute('iP',new T.InstancedBufferAttribute(P,4));G.instanceCount=0;const mp=mat(VS_P,FS_P,{side:T.DoubleSide},{uO,uB,uYP});const e=new T.Mesh(G,mp);e.frustumCulled=false;g.add(e);J.push(mp,{dispose(){G.index=null;for(const n of['position','normal','cz'])G.deleteAttribute(n);G.dispose()}})}
     this.nG=this.G.length/8;this.A=this.g_=this.F=this.G=this.oc=null;this.pl=null;tx.addEventListener('dispose',()=>{});return g}
   // ne dessine que ce qui est assez près
-  tri(P){const R=[48,70,110][this.I.q]??70;for(const[e,x,z,r]of this.am)e.visible=hypot(x-P[0],z-P[2])-r<R*1.5;const g=this.gens;if(!g)return;const x=P[0]-this.ox,z=P[2]-this.oz,{G,M,P:Q}=g;let n=0;for(let i=0;i<G.length;i+=8){const L=G[i+3]/2;if(hypot(G[i]+sin(G[i+2])*L-x,G[i+1]-cos(G[i+2])*L-z)>R+L)continue;for(let k=0;k<4;k++){M[n*4+k]=G[i+k];Q[n*4+k]=G[i+4+k]}n++}g.o.instanceCount=n;g.o.attributes.iM.needsUpdate=g.o.attributes.iP.needsUpdate=true}
+  tri(P){const R=[48,70,110][this.I.q]??70;for(const[e,x,z,r]of this.am)e.visible=hypot(x-P[0],z-P[2])-r<R*1.5;const g=this.gens;if(!g)return;const x=P[0]-this.ox,z=P[2]-this.oz;g.vis=g.E.filter(e=>hypot(e.x-x,e.z-z)<R+4);this.poserGens()}
+  poserGens(){const g=this.gens,{M,P:Q}=g;let n=0;for(const e of g.vis){M[n]=e.x;M[n+1]=e.z;M[n+2]=e.c;Q[n]=e.am;Q[n+1]=e.d;Q[n+2]=e.pose;Q[n+3]=e.g;n+=4}g.o.instanceCount=n/4;g.o.attributes.iM.needsUpdate=g.o.attributes.iP.needsUpdate=true}
+  // la place est-elle libre pour quelqu'un à cet endroit (meubles et murs) ?
+  place(x,z,r=.34){const X=x+this.ox,Z=z+this.oz;for(const[a,b]of[[r,0],[-r,0],[0,r],[0,-r]])if(!dans(this.p,X+a,Z+b))return false;const[s,d]=this.loc(X,Z);for(const o of this.gr.get(floor(s/8)*4096+floor(d/8))||[])if(s>o[0]-r&&s<o[2]+r&&d>o[1]-r&&d<o[3]+r)return false;return true}
+  // chacun suit son chemin, s'écarte du joueur et des autres, attend ou fait demi-tour si le passage est bouché
+  vivre(dt,P){const g=this.gens;if(!g||!(dt>0))return;dt=min(dt,.06);const px=P[0]-this.ox,pz=P[2]-this.oz,ici=abs(P[1]-this.Y)<2.2,pv=g.pj?[(px-g.pj[0])/dt,(pz-g.pj[1])/dt]:[0,0];g.pj=[px,pz];const pr=g.vis.filter(e=>hypot(e.x-px,e.z-pz)<34);
+    for(const e of g.vis){const fx=sin(e.cap),fz=-cos(e.cap),dx=px-e.x,dz=pz-e.z,dp=ici?hypot(dx,dz):99;
+      const a0=e.a,l0=e.l,pas=(a,l)=>this.place(e.x0+fx*a-fz*l,e.z0+fz*a+fx*l);
+      if(!e.m){// debout : un pas de côté quand on arrive sur lui, puis il reprend sa place
+        if(e.pose!==0)continue;const loin=hypot(e.a,e.l);if(dp<.62&&loin<1.1){const k=dp>.02?1/dp:0,a=e.a-(dx*fx+dz*fz)*k*1.5*dt,l=e.l-(k?(-dx*fz+dz*fx)*k:1)*1.5*dt;if(pas(a,l)){e.a=a;e.l=l}else if(pas(e.a,l))e.l=l;else if(pas(a,e.l))e.a=a}else if(loin>.01&&dp>1.5){const k=max(0,1-.9*dt/loin);e.a*=k;e.l*=k}e.x=e.x0+fx*e.a-fz*e.l;e.z=e.z0+fz*e.a+fx*e.l;continue}
+      // droite du marcheur : vers les écarts positifs s'il va dans le sens du chemin
+      let but=0,vm=e.v,gene=false,serre=false;const S=e.s,arr=dp<8?cl(((pv[0]*fx+pv[1]*fz)*S-e.vc)*1.5,.25,5):.25;// on le rattrape en courant : il s'écarte aussi
+      const eviter=(x,z,lar,por,moi)=>{const X=x-e.x,Z=z-e.z,av=(X*fx+Z*fz)*S,la=-X*fz+Z*fx;if(av<(moi?-arr:-.25)||av>por||abs(la)>lar+.7)return;const lo=e.l+la;// écart de l'obstacle sur le chemin
+        if(moi||abs(la)<lar){const c1=lo+(lar+.12)*(e.cote||(e.cote=abs(la)<.18?S:-sign(la))),c2=lo-(lar+.12)*e.cote,ok=c=>abs(c)<2.4&&pas(e.a+S*max(0,av)*.5,(e.l+c)/2)&&pas(e.a+S*max(0,av),c);if(ok(c1))but=c1;else if(ok(c2)){e.cote*=-1;but=c2}else{gene=true;but=e.l}if(av>-.25&&abs(la)<lar-.06&&av<(moi?1.15:.75)){serre=true;vm=0}else if(av>0&&abs(la)<lar&&av<2)vm*=.55}};
+      if(dp<7){const vr=-(pv[0]*fx+pv[1]*fz)*S;eviter(px,pz,.85,cl(2.6+vr*1.1,2.2,5.5),true)}
+      if(but===0&&!gene&&dp<34)for(const o of pr)if(o!==e&&abs(o.x-e.x)<2.6&&abs(o.z-e.z)<2.6){const k=o.m?.52:.6;eviter(o.x,o.z,k,1.9,false);if(but!==0||gene)break}
+      if(but===0&&!gene)e.cote=0;
+      if(gene&&serre){e.att+=dt;if(e.att>1.6){e.s*=-1;e.att=0;e.cote=0}}else e.att=max(0,e.att-dt);
+      const lat=dp<4&&hypot(...pv)>2?1.9:1.15;e.vc+=cl(vm-e.vc,-4*dt,1.8*dt);let a=e.a+e.s*e.vc*dt,l=e.l+cl(but-e.l,-lat*dt,lat*dt);
+      // trop près du joueur : reculer d'un pas plutôt que le pousser
+      const nd=(a,l)=>hypot(px-e.x0-fx*a+fz*l,pz-e.z0-fz*a-fx*l);if(ici&&nd(a,l)<.68&&nd(a,l)<=dp){const k=dp>.02?1.6*dt/dp:0;a=a0-(dx*fx+dz*fz)*k;l=l0-(-dx*fz+dz*fx)*k;e.vc=0}
+      if(l===0&&l0===0)e.bl=0;else if(!pas(a,l)){if(pas(a,l0))l=l0;else if(pas(a0,l))a=a0;else{const o=pas(a0,l0);if(o){a=a0;l=l0;e.bl+=dt;if(e.bl>1){e.s*=-1;e.bl=0}}}}else e.bl=0;
+      if(a>e.L){a=min(a,max(a0,e.L));e.s=-1}else if(a<0){a=max(a,min(a0,0));e.s=1}
+      e.a=a;e.l=l;const x=e.x0+fx*a-fz*l,z=e.z0+fz*a+fx*l,mx=x-e.x,mz=z-e.z,m=hypot(mx,mz)/dt;e.x=x;e.z=z;e.d+=m*dt;e.am+=(cl(m/.8)-e.am)*(1-exp(-dt*8));
+      // tourné vers là où il va ; arrêté, il regarde devant lui
+      const vers=m>.25?atan2(mx,-mz):e.s>0?e.cap:e.cap+PI,t=atan2(sin(vers-e.c),cos(vers-e.c));if(!(m>.25&&dp<.8&&e.vc===0))e.c+=cl(t,-5*dt,5*dt)}
+    this.poserGens()}
   jeter(){if(!this.g)return;this.gens=null;this.I.g.remove(this.g);for(const o of this.J)o.dispose();this.g=null}
 }
+// état de chaque voyageur : chemin (x0,z0,cap,L), avancée a, écart l vers la droite du chemin, sens s
+function gensVivants(G){const E=[];for(let i=0;i<G.length;i+=8){const[x0,z0,cap,L,v,ph,pose,g]=G.slice(i,i+8),m=pose===2&&L>.1,k=m?ph*v%(2*L):0,a=k<L?k:2*L-k,s=k<L?1:-1;E.push({x0,z0,cap,L,v:v||.9,pose,g,m,a:m?a:0,l:0,s,x:x0+(m?sin(cap)*a:0),z:z0-(m?cos(cap)*a:0),c:m&&s<0?cap+PI:cap,am:m?1:0,d:ph,vc:v,cote:0,att:0,bl:0})}return E}
 export class Interieurs{
   constructor(monde,q,groupe){Object.assign(this,{monde,q});this.l=[];this.g=new T.Group();groupe.add(this.g);this.uPers={value:new T.Vector3(0,-1e4,0)};this.noms=()=>'';this.cies=[{n:'Air France',c:'#002157'}];this.lv=[];monde.inter=this;this.ici=null}
   region(R){this.vider();this.R=R;this.l=(R.term||[]).map((t,i)=>new Terminal(this,t,i));this.pret=false}
@@ -211,9 +239,9 @@ export class Interieurs{
   // P : position du personnage (ou null)
   // un autre bâtiment occupe-t-il ce point ?
   maison(x,z){const M=this.monde;for(const p of this.R.aut||[])if(dans(p,x,z))return true;if(M.villes?.tuile(x,z))return false;const b=this.R.boi;for(const o of M.grilleB?.get(floor(x/250)+'_'+floor(z/250))||[]){const c=cos(b[o+6]),s=sin(b[o+6]),X=x-b[o],Z=z-b[o+2];if(abs(X*c+Z*s)<b[o+3]/2+.6&&abs(-X*s+Z*c)<b[o+4]/2+.6)return true}return false}
-  maj(P){if(!P||!this.l.length){if(this.ici)this.ici=null;this.uPers.value.y=-1e4;for(const t of this.l)if(t.g){this.masquer(t,0);t.jeter()}return}
+  maj(P,dt=0){if(!P||!this.l.length){if(this.ici)this.ici=null;this.uPers.value.y=-1e4;for(const t of this.l)if(t.g){this.masquer(t,0);t.jeter()}return}
     this.uPers.value.set(P[0],P[1],P[2]);let v=null,m=75;for(const t of this.l){const d=t.loin(P[0],P[2]);if(t.g&&d>150){this.masquer(t,0);t.jeter()}else if(!t.g&&t.bon&&d<m){m=d;v=t}}if(v){this.preparer();if(v.bon){const t0=performance.now();v.construire();v.ms=performance.now()-t0;this.g.add(v.g);this.masquer(v,1)}}
-    this.ici=this.dedans(P[0],P[2],P[1]);this.nt=(this.nt||0)+1;const bouge=!this.pq||hypot(P[0]-this.pq[0],P[2]-this.pq[1])>10;if(bouge||this.nt%20===0)this.pq=[P[0],P[2]];for(const t of this.l)if(t.g&&(this.nt%20===0||t===v||bouge))t.tri(P);for(const t of this.l)if(t.g)t.mv.uniforms.uIn.value=t===this.ici?1:0}
+    this.ici=this.dedans(P[0],P[2],P[1]);this.nt=(this.nt||0)+1;const bouge=!this.pq||hypot(P[0]-this.pq[0],P[2]-this.pq[1])>10;if(bouge||this.nt%20===0)this.pq=[P[0],P[2]];for(const t of this.l)if(t.g&&(this.nt%20===0||t===v||bouge))t.tri(P);for(const t of this.l)if(t.g){t.mv.uniforms.uIn.value=t===this.ici?1:0;t.vivre(dt,P)}}
   dedans(x,z,y){for(const t of this.l)if(t.g&&t.loin(x,z)===0&&dans(t.p,x,z)&&(y===undefined||y>t.Y-1&&y<t.Y+t.H))return t;return null}
   // porte où se trouve le point : [porte, distance au mur (positif dehors), écart latéral]
   passe(x,z,r=0){for(const t of this.l){if(!t.g&&!t.portes.length||t.loin(x,z)>12)continue;for(const o of t.portes){const dx=x-o.x,dz=z-o.z,e=dx*o.nx+dz*o.nz,u=abs(dx*o.nz-dz*o.nx);if(u<o.l/2-r&&e>-1&&e<1)return o}}return null}
