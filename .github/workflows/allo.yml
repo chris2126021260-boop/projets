@@ -25,3 +25,6 @@ jobs:
       - run: npm test
       - name: Vérifier que Cloudflare accepte le projet (sans publier)
         run: npx wrangler deploy --dry-run
+      - name: Faire tourner Allô dans le vrai moteur de Cloudflare
+        timeout-minutes: 4
+        run: node test/vrai-moteur.mjs
