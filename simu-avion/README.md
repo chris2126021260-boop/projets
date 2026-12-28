@@ -45,7 +45,7 @@ Si le téléphone se coupe, le jeu se met en pause et le QR code revient. Le cod
 
 ## Se balader
 
-Onglet « Balade » du menu : choisis un lieu, cherche une rue ou une adresse avec son numéro (« 12 rue de Paris, Saint-Denis » : tu arrives devant la maison, avec un repère au-dessus), colle une position « latitude, longitude », ou entre dans le terminal de l'aéroport choisi. Le bouton VOITURE en fait venir une ; on peut aussi monter dans une voiture garée. Devant une porte d'embarquement, EMBARQUER lance le vol.
+Onglet « Balade » du menu : choisis un lieu, cherche une rue ou une adresse avec son numéro (« 12 rue de Paris, Saint-Denis » : tu arrives devant la maison, avec un repère au-dessus), colle une position « latitude, longitude », ou entre dans le terminal de l'aéroport choisi. À côté d'une maison, « Modifier la maison » (bouton MAISON, ou menu pause) règle ses fenêtres, sa porte, sa terrasse, son toit, ses couleurs, son portail et son portillon ; les réglages restent sur l'appareil. Le bouton VOITURE en fait venir une ; on peut aussi monter dans une voiture garée. Devant une porte d'embarquement, EMBARQUER lance le vol.
 
 L'emplacement, la forme au sol et le nom des rues viennent des cartes. Les hauteurs sont mesurées quand la source les donne, estimées sinon. La couleur des murs est relevée sur des photos de rue libres là où il en existe (surtout le long des grandes rues de La Réunion et du Haut-Rhin) ; ailleurs, les murs restent dans des tons neutres plutôt que d'inventer une couleur. Les fenêtres et les détails sont dessinés, ce ne sont pas des photos. L'intérieur des terminaux suit leur contour réel, mais son aménagement est imaginé.
 
