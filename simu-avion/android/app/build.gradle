@@ -24,7 +24,7 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     // déjà compressés : les lire directement dans l'APK
-    androidResources { noCompress "bin", "webp" }
+    androidResources { noCompress "bin", "webp", "ter" }
 }
 
 def copyGame = tasks.register("copyGame", Sync) {

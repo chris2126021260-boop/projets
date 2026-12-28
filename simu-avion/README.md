@@ -21,6 +21,7 @@ cd simu-avion/outils
 pip install -r requirements.txt
 python monde.py && python grands.py   # relief et images du monde, environ 1 Go, plusieurs heures
 python villes.py                      # facultatif : rues et bâtiments des trois régions
+python terrains.py reunion && python terrains.py hautrhin      # facultatif : murs, portails, arbres et relief fin
 python photos.py reunion 0/1 && python photos.py hautrhin 0/1   # facultatif : leurs photos aériennes, environ 400 Mo
 python paquets.py ../jeu/donnees/paquets   # facultatif : version en ligne allégée
 cd ../jeu && python -m http.server
@@ -136,7 +137,8 @@ Code sous licence MIT. Données et composants :
 - Relief : [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen ; SRTM, GMTED2010, ETOPO1 et autres).
 - Aéroports et pistes : [OurAirports](https://ourairports.com/data/), domaine public.
 - Voies de circulation et bâtiments : © les contributeurs d'OpenStreetMap et Overture Maps Foundation, ODbL.
-- Rues et bâtiments de La Réunion et du Haut-Rhin, relief fin et photos aériennes : IGN (BD TOPO, RGE ALTI, BD ORTHO), Licence Ouverte 2.0.
+- Rues et bâtiments de La Réunion et du Haut-Rhin, relief fin et photos aériennes : IGN (BD TOPO, RGE ALTI, LiDAR HD, BD ORTHO), Licence Ouverte 2.0.
+- Limites des terrains à La Réunion et dans le Haut-Rhin : cadastre (Parcellaire Express, IGN et DGFiP), Licence Ouverte 2.0. Les murs suivent ces limites ; la place exacte et le modèle des portails sont estimés.
 - Couleur des façades : relevée sur les photos de rue de [Panoramax](https://panoramax.fr) (IGN et contributeurs), Licence Ouverte 2.0 et CC BY-SA 4.0. Aucune photo n'est reprise dans le jeu.
 - Hauteur des bâtiments à Maurice : Google Open Buildings 2.5D Temporal, CC BY 4.0.
 - Compagnies : [OpenFlights](https://openflights.org/data), ODbL.

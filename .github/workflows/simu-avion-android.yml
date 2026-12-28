@@ -73,6 +73,39 @@ jobs:
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
+  # Murs, portails, clôtures, arbres et relief fin autour des maisons.
+  terrains:
+    needs: villes
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: { zone: [reunion, hautrhin] }
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: simu-avion/jeu/donnees/villes/*.ter
+          key: terrains-${{ hashFiles('simu-avion/outils/villes.py', 'simu-avion/outils/terrains.py') }}-${{ matrix.zone }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/download-artifact@v4
+        with: { name: "villes-${{ matrix.zone }}", path: simu-avion/jeu/donnees/villes }
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: simu-avion/outils
+        run: |
+          pip install -q numpy shapely pyproj py7zr scipy requests
+          BRUT=$RUNNER_TEMP/villes python terrains.py ${{ matrix.zone }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: terrains-${{ matrix.zone }}
+          path: simu-avion/jeu/donnees/villes/*.ter
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
   # Photos aériennes de ces régions.
   photos:
     needs: villes
@@ -108,7 +141,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   apk:
-    needs: [donnees, photos]
+    needs: [donnees, photos, terrains]
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -119,6 +152,8 @@ jobs:
         with: { pattern: "villes-*", merge-multiple: true, path: simu-avion/jeu/donnees/villes }
       - uses: actions/download-artifact@v4
         with: { pattern: "photos-*", merge-multiple: true, path: simu-avion/jeu/donnees/villes/p }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "terrains-*", merge-multiple: true, path: simu-avion/jeu/donnees/villes }
       - name: Index des données
         working-directory: simu-avion/jeu/donnees
         run: |
@@ -129,7 +164,7 @@ jobs:
               json.dump(l, open(d + "/index.json", "w"))
               print(d, len(l), sum(os.path.getsize(f"{d}/{f}.bin") for f in l) // 2**20, "Mo")
               assert len(l) >= mini, "données incomplètes"
-          for d, ext, mini in (("villes", ".bin", 130), ("villes/p", ".webp", 7000)):
+          for d, ext, mini in (("villes", ".bin", 130), ("villes", ".ter", 90), ("villes/p", ".webp", 7000)):
               l = [f for f in os.listdir(d) if f.endswith(ext)]
               print(d, len(l), sum(os.path.getsize(f"{d}/{f}") for f in l) // 2**20, "Mo")
               assert len(l) >= mini, "villes incomplètes"
