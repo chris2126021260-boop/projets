@@ -47,6 +47,7 @@ export class Quai {
 
   ouvrirBarrieres() {
     if (!this.train) return 'pas-de-train';
+    if (this.a.imprevus.gelBarrieres) return this.a.imprevus.gelBarrieres;
     if (this.a.att.harnais && (this.cmdHarnais || this.harnais > 0)) return 'harnais-verrouilles';
     if (this.cmdBarrieres) return 'deja';
     this.cmdBarrieres = true;
@@ -89,6 +90,7 @@ export class Quai {
   manque() {
     if (!this.a.marche) return 'arret';
     if (!this.train) return 'pas-de-train';
+    if (this.a.imprevus.gelDepart) return this.a.imprevus.gelDepart;
     if (this.cmdBarrieres || this.barrieres > 0) return 'barrieres-ouvertes';
     if (this.descente > 0) return 'descente';
     if (!this.harnaisSurs) return this.siegeDefaut ? 'siege' : 'harnais-ouverts';
@@ -102,6 +104,11 @@ export class Quai {
   depart() {
     const manque = this.manque();
     if (manque) return manque;
+    if (this.a.imprevus.actif?.type === 'orage') {
+      this.a.imprevus.fauter();
+      this.a.arretSecurite('orage', this.blocSuivant);
+      return 'bloc-occupe';
+    }
     if (!this.a.libre(this.blocSuivant)) {
       // Départ forcé vers un bloc occupé : le train ne bouge pas et l'automate arrête tout.
       this.a.arretSecurite('depart-force', this.blocSuivant);
@@ -171,7 +178,7 @@ export class Quai {
         this.train.aBord = false;
         this.a.signaler('vide');
       }
-    } else if (this.descente === 0 && this.barrieres === 1 && this.montes < this.places && this.file >= 1) {
+    } else if (this.descente === 0 && this.barrieres === 1 && this.montes < this.places && !this.a.imprevus.gelDepart && this.file >= 1) {
       this.fractionPassager += (this.places / this.tMontee) * dt;
       const n = Math.min(this.places - this.montes, Math.floor(this.file), Math.floor(this.fractionPassager));
       if (n > 0) {

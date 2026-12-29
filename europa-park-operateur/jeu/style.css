@@ -72,6 +72,9 @@ canvas { display: block; }
 #volet .bilan { margin-bottom: 12px; padding: 9px 12px; background: #eaf3ec; border-left: 3px solid var(--vert); font-size: 15px; }
 .principal { flex: 1; min-height: 52px; border-radius: 4px; background: var(--encre); color: #fff; font: 600 20px/1 var(--etroit); }
 .principal:active { background: #000; }
+.principal.clair { background: #dfe5e2; color: var(--encre); box-shadow: inset 0 0 0 2px var(--encre); }
+.principal.clair:active { background: #c9d2ce; }
+#page .actions { display: flex; gap: 10px; }
 #volet .bouton-clair { min-height: 52px; }
 
 /* ---------------------------------------------------------------- Cabine */
@@ -103,7 +106,27 @@ canvas { display: block; }
 #mesures dd { font: 700 15px/1.25 var(--mono); color: #eef4f2; white-space: nowrap; }
 #mesures b { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #2a373c; }
 #mesures b i { display: block; height: 100%; width: 100%; transform-origin: 0 0; background: var(--vert); transform: scaleX(0); }
-#camera { width: 100%; height: 112px; border-radius: 4px; }
+#mesures[hidden], #radio[hidden] { display: none; }
+#surveillance { position: relative; height: 112px; border-radius: 4px; overflow: hidden; background: #0b1113; }
+#camera, .vue3d { display: block; width: 100%; height: 100%; }
+#surveillance .vue3d { position: absolute; inset: 0; }
+#surveillance.en3d #camera { visibility: hidden; }
+#surveillance:not(.en3d) .vue3d { display: none; }
+#cam-suivante { position: absolute; inset: 0; width: 100%; text-align: left; }
+#cam-nom { position: absolute; left: 8px; top: 7px; padding: 2px 5px; border-radius: 2px; background: #0b1113a6; color: #eef4f2; font: 400 11px/1.3 var(--mono); }
+#cam-taille { position: absolute; right: 6px; bottom: 6px; min-height: 44px; padding: 0 14px; border-radius: 4px; background: #0b1113b8; color: #fff; font: 600 16px/1 var(--etroit); }
+#cam-taille[hidden] { display: none; }
+.grande-camera #surveillance { flex: 1; height: auto; min-height: 0; border-radius: 0; }
+.grande-camera #synoptique, .grande-camera .legende { display: none; }
+#radio { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; align-items: center; }
+#radio .gravure { display: none; }
+#radio button { min-height: 47px; padding: 0 2px; border-radius: 5px; background: #232c30; color: #f1f5f3; font: 600 15.5px/1 var(--etroit); box-shadow: inset 0 0 0 2px #11171a, inset 0 0 0 3px #56636a; }
+#radio button:active { background: #43525a; }
+#radio button.suggere { animation: appel 1s steps(1) infinite; }
+#radio button.appelee { background: #1d6b42; }
+@keyframes appel { 50% { background: var(--jaune); color: var(--encre); } }
+#urgence.suggere { animation: alerte .7s steps(1) infinite; }
+@keyframes alerte { 50% { background: #fff; } }
 #voyants { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 10px; font: 500 14px/18px var(--etroit); color: #2c373b; }
 #voyants li { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
 #voyants i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: #59666b; box-shadow: inset 0 0 0 1.5px #0000004d; }
@@ -148,7 +171,10 @@ canvas { display: block; }
   #cabine .bouton-sombre { min-height: 40px; }
   .ecran { grid-area: e; margin: 6px 0 calc(var(--bas) + 6px) calc(var(--gauche) + 6px); }
   .console { grid-area: c; padding-top: 6px; padding-bottom: calc(var(--bas) + 6px); grid-template-rows: auto minmax(50px, 1fr) auto auto; gap: 5px; min-height: 0; }
-  #camera { height: 100%; min-height: 0; }
+  #surveillance { height: 100%; min-height: 0; }
+  .grande-camera .console { grid-template-rows: auto auto auto; align-content: space-between; }
+  #radio button { min-height: 42px; }
+  #cam-taille { min-height: 40px; }
   #profil { height: 48px; }
   #pupitre { gap: 5px; }
   #mesures div { padding: 3px 8px 4px; }
@@ -162,17 +188,44 @@ canvas { display: block; }
   .special input[type=range] { height: 36px; }
   .special .bp { min-height: 38px; }
   #volet { left: auto; top: 0; width: min(380px, 48vw); padding-top: calc(var(--haut) + 18px); border-top: 0; border-left: 5px solid var(--q, #888); transform: translateX(105%); overflow-y: auto; }
+  #bord { bottom: calc(var(--bas) + 14px); }
+  #volet .actions { flex-wrap: wrap; } #volet .principal { flex: 1 0 40%; }
   .volet-ouvert .titre-plan { right: calc(min(380px, 48vw) + 12px); }
   .volet-ouvert #quartiers { right: min(380px, 48vw); }
   #volet dl { grid-template-columns: repeat(2, auto); justify-content: start; gap: 6px 34px; }
 }
 /* Petits téléphones en hauteur */
 @media (orientation: portrait) and (max-height: 720px) {
-  #camera { height: 84px; } #profil { height: 48px; }
+  #surveillance { height: 84px; } #profil { height: 48px; }
   .bp { min-height: 52px; } .depart .bp, .reset .bp { min-height: 70px; } #urgence { width: 70px; height: 70px; }
 }
 /* Tablettes */
-@media (min-width: 700px) and (min-height: 621px) { #camera { height: 150px; } #synoptique { min-height: 200px; } }
+@media (min-width: 700px) and (min-height: 621px) { #surveillance { height: 150px; } #synoptique { min-height: 200px; } }
+
+/* ---------------------------------------------------------------- Visite */
+#visite { background: #0b1113; color: #fff; }
+#hublot { position: absolute; inset: 0; touch-action: none; }
+#visite .bandeau { position: absolute; top: 0; left: 0; right: 0; background: linear-gradient(#0b1113c4, #0b111300); padding-bottom: 14px; pointer-events: none; }
+#visite .bandeau > * { pointer-events: auto; }
+#visite .poste { text-shadow: 0 1px 3px #000; pointer-events: none; }
+#visite .poste span { color: #eef3f1; }
+#visite .bouton-sombre { background: #1a2326c9; }
+#visite [hidden] { display: none; }
+#compteur { position: absolute; left: calc(var(--gauche) + 14px); bottom: calc(var(--bas) + 14px); display: flex; gap: 18px; padding: 8px 14px 7px; border-radius: 4px; background: #0b1113a6; pointer-events: none; }
+#compteur div { display: flex; align-items: baseline; gap: 5px; }
+#compteur dd { font: 700 25px/1 var(--mono); min-width: 2.1ch; text-align: right; }
+#compteur dt { font: 500 15px/1 var(--etroit); color: #d5dfdc; }
+#bord { position: absolute; left: calc(var(--gauche) + 14px); right: calc(var(--droite) + 14px); bottom: calc(var(--bas) + 72px); display: grid; gap: 10px; justify-items: center; pointer-events: none; }
+#consigne { padding: 9px 16px; border-radius: 4px; background: #0b1113c4; font: 600 19px/1.25 var(--etroit); text-align: center; text-wrap: balance; }
+#choix { display: flex; gap: 10px; justify-content: center; width: 100%; max-width: 460px; pointer-events: auto; }
+#choix:empty { display: none; }
+#choix button { flex: 1; min-height: 58px; padding: 0 14px; border-radius: 5px; background: #fbfcfa; color: var(--encre); font: 600 20px/1.05 var(--etroit); box-shadow: 0 2px 8px #00000059; }
+#choix button:active { background: #dfe5e2; }
+#choix button.principal { background: var(--vert); color: #06210f; }
+#choix button[data-vite] { flex: none; min-height: 46px; font-size: 17px; background: #1a2326c9; color: #fff; }
+#choix button[data-vite].actif { background: var(--jaune); color: var(--encre); }
+#voile { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; background: #0b1113; color: #e6ecea; font: 600 22px/1.3 var(--etroit); text-align: center; opacity: 0; pointer-events: none; transition: opacity .35s; }
+#voile.mis { opacity: 1; }
 
 /* ---------------------------------------------------------------- Livre */
 #livre { display: grid; grid-template: "t t" auto "p o" minmax(0, 1fr) "f f" auto / minmax(0, 1fr) 42px; background: #aeb8b4; }

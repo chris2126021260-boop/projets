@@ -46,7 +46,15 @@
       <div><dt>Record</dt><dd id="m-record">0</dd></div>
       <div><dt>Série</dt><dd id="m-serie">0</dd></div>
     </dl>
-    <canvas id="camera" aria-label="Caméra du quai"></canvas>
+    <div id="radio" hidden>
+      <span class="gravure">Radio</span>
+      <button data-equipe="securite">Sécurité</button><button data-equipe="secours">Secours</button><button data-equipe="technique">Technique</button><button data-equipe="nettoyage">Nettoyage</button><button data-equipe="annonce">Annonce</button>
+    </div>
+    <div id="surveillance">
+      <canvas id="camera" aria-label="Caméra du quai"></canvas>
+      <button id="cam-suivante" aria-label="Changer de caméra"><span id="cam-nom">CAM 1 · QUAI</span></button>
+      <button id="cam-taille" hidden>Agrandir</button>
+    </div>
     <ul id="voyants"></ul>
     <div id="pupitre">
       <div class="plaque barrieres"><span class="gravure">Barrières</span>
@@ -61,6 +69,20 @@
       <div class="plaque special" id="special" hidden></div>
     </div>
   </section>
+</main>
+
+<!-- Visite : à pied, puis à bord -->
+<main id="visite" class="vue" hidden>
+  <div id="hublot"></div>
+  <header class="bandeau">
+    <button class="bouton-sombre" data-retour>Plan</button>
+    <div class="poste"><strong id="nom-visite"></strong><span id="quartier-visite"></span></div>
+    <button class="bouton-sombre" id="vue-visite" hidden>Vue extérieure</button>
+    <button class="bouton-sombre" id="muet-visite" aria-pressed="false">Son</button>
+  </header>
+  <dl id="compteur" hidden><div><dd id="v-vitesse">0</dd><dt>km/h</dt></div><div><dd id="v-hauteur">0</dd><dt>m de haut</dt></div></dl>
+  <section id="bord"><p id="consigne" role="status" hidden></p><div id="choix"></div></section>
+  <div id="voile"></div>
 </main>
 
 <!-- Livre du parc -->
@@ -88,9 +110,9 @@
     <label class="reglage"><span><b>Son</b>Pupitre, lift, harnais, lancements</span><input type="checkbox" data-reglage="son"></label>
     <label class="reglage"><span><b>Vibrations</b>À chaque commande et à l’arrêt d’urgence</span><input type="checkbox" data-reglage="vibrations"></label>
     <label class="reglage"><span><b>Voyants d’aide</b>La prochaine commande utile clignote</span><input type="checkbox" data-reglage="aide"></label>
-    <label class="reglage"><span><b>Incidents techniques</b>Harnais mal enclenché, capteur de bloc en défaut</span><input type="checkbox" data-reglage="incidents"></label>
+    <label class="reglage"><span><b>Imprévus</b>Intrusion, malaise, objet tombé, panne, orage, siège ou capteur en défaut</span><input type="checkbox" data-reglage="incidents"></label>
     <div class="reglage"><span><b>Statistiques</b>Elles restent sur ce téléphone</span><button class="bouton-clair" id="effacer">Effacer</button></div>
-    <p class="mention">Jeu de fan, sans lien avec Europa-Park ni Mack Rides. Aucun logo, son ou plan officiel n’est utilisé : les tracés sont des schémas, et les chiffres viennent de sources publiques. Sans publicité, sans connexion.</p>
+    <p class="mention">Jeu de fan, sans lien avec Europa-Park ni Mack Rides. Aucun logo, son ou plan officiel n’est utilisé : les tracés sont des schémas, les décors 3D sont inventés, et les chiffres viennent de sources publiques. Sans publicité, sans connexion.</p>
   </div>
 </main>
 

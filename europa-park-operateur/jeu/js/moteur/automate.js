@@ -6,6 +6,7 @@
 // impossible, quoi que fasse l'opérateur.
 import { altitude, zoneEn } from './trace.js';
 import { Quai } from './quai.js';
+import { Imprevus } from './imprevus.js';
 
 export const PAS_TEMPS = 1 / 40; // pas fixe de la simulation, en secondes
 const G = 9.81;
@@ -78,7 +79,9 @@ export class Automate {
         freine: false,
       });
     }
+    this.imprevus = new Imprevus(this);
     this.quai = new Quai(this);
+    if (incidents) this.imprevus.commencer();
   }
 
   // --- Repères -------------------------------------------------------------------------------
@@ -108,7 +111,7 @@ export class Automate {
 
   /** Vrai si aucun train n'occupe ni n'a réservé le bloc i. */
   libre(i) {
-    if (i === this.defaut) return false;
+    if (i === this.defaut || i === this.imprevus.blocInterdit) return false;
     for (const t of this.trains) {
       for (let k = this.queue(t); k <= t.kMax; k++) if (this.indice(k) === i) return false;
     }
@@ -118,6 +121,7 @@ export class Automate {
   /** 'libre' (vert), 'occupe' (rouge), 'attente' (orange) ou 'defaut'. */
   etatBloc(i) {
     if (i === this.defaut) return 'defaut';
+    if (i === this.imprevus.blocInterdit) return 'defaut';
     const t = this.occupant(i);
     if (!t) return 'libre';
     const retenu = this.indice(t.k) === i && t.k === t.kMax && (t.v < 0.05 || t.freine);
@@ -157,6 +161,7 @@ export class Automate {
     if (this.urgenceEnfoncee) return 'urgence';
     if (this.trains.some((t) => t.v > 0.05)) return 'mouvement';
     if (this.arret === 'securite' && this.temps < this.finArret) return 'delai';
+    if (this.imprevus.gelReset) return this.imprevus.gelReset;
     return null;
   }
 
@@ -203,6 +208,7 @@ export class Automate {
       if (this.essai <= 0) this.signaler('pret');
     }
     this.surveillerCapteurs(dt);
+    this.imprevus.pas();
     for (const t of this.trains) this.autoriser(t, dt);
     for (const t of this.trains) this.deplacer(t, dt);
     this.quai.pas(dt);
@@ -211,7 +217,7 @@ export class Automate {
 
   /** Incident rare : le capteur d'un bloc ne répond plus. L'automate arrête tout, par prudence. */
   surveillerCapteurs(dt) {
-    if (!this.incidents || !this.marche) return;
+    if (!this.incidents || !this.marche || this.imprevus.actif) return;
     if (this.hasard() < dt / 900) {
       const i = Math.floor(this.hasard() * this.n);
       if (this.occupant(i)) return;

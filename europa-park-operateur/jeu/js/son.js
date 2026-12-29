@@ -6,6 +6,7 @@ let sortie = null;
 let bruit = null; // deux secondes de bruit blanc, réutilisées partout
 let sirene = null;
 let prochainClic = 0;
+let roulement = null;
 
 /** À appeler sur un geste : les navigateurs n'autorisent le son qu'après un contact. */
 export function reveiller() {
@@ -102,8 +103,44 @@ export const jouer = {
   plongeon() { if (pret()) souffle({ duree: 1.9, volume: 0.36, filtre: 'lowpass', f0: 3000, f1: 320, attaque: 0.05 }); },
   plateau() { if (pret()) { note(70, ctx.currentTime, 3.5, 0.1, 'triangle', 82); souffle({ duree: 0.1, volume: 0.25, f0: 300, q: 2 }); } },
   descente() { if (pret()) souffle({ duree: 2.6, volume: 0.17, f0: 500, f1: 240, q: 0.8, attaque: 0.7 }); },
+  /** Appel radio : deux bips et un souffle de friture. */
+  radio() {
+    if (!pret()) return;
+    const t = ctx.currentTime;
+    note(1420, t, 0.07, 0.07); note(1080, t + 0.1, 0.09, 0.07);
+    souffle({ debut: t + 0.2, duree: 0.45, volume: 0.14, f0: 1900, q: 1.6 });
+    souffle({ debut: t + 0.7, duree: 0.25, volume: 0.11, f0: 1500, q: 1.6 });
+  },
+  tonnerre() { if (pret()) { souffle({ duree: 3.6, volume: 0.5, filtre: 'lowpass', f0: 260, f1: 60, attaque: 0.12 }); souffle({ debut: ctx.currentTime + 0.7, duree: 2.6, volume: 0.3, filtre: 'lowpass', f0: 180, f1: 50, attaque: 0.4 }); } },
   essai() { if (pret()) for (let i = 0; i < 6; i++) note(620 + i * 90, ctx.currentTime + i * 0.2, 0.05, 0.05); },
 };
+
+/** Vent et roulement du train où l'on est assis. Sans argument : silence. */
+export function trajet({ v = 0, bois = false, eau = false, abri = false } = {}) {
+  if (!ctx) return;
+  if (!roulement) {
+    if (!v || !pret()) return;
+    const voie = (type, f, q) => {
+      const s = ctx.createBufferSource(); const b = ctx.createBiquadFilter(); const g = ctx.createGain();
+      s.buffer = bruit; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0;
+      s.connect(b).connect(g).connect(sortie); s.start(0, Math.random());
+      return { s, b, g };
+    };
+    roulement = { vent: voie('bandpass', 500, 0.6), rail: voie('lowpass', 140, 0.8) };
+  }
+  if (!v) { // à l'arrêt : on laisse mourir le souffle, puis on libère les sources
+    const { vent, rail } = roulement;
+    for (const x of [vent, rail]) { x.g.gain.setTargetAtTime(0, ctx.currentTime, 0.15); x.s.stop(ctx.currentTime + 0.8); }
+    roulement = null;
+    return;
+  }
+  const t = ctx.currentTime; const x = Math.min(1.2, v / 30);
+  const { vent, rail } = roulement;
+  vent.g.gain.setTargetAtTime(x * x * (abri ? 0.55 : 0.42), t, 0.12);
+  vent.b.frequency.setTargetAtTime(260 + v * 34, t, 0.12);
+  rail.g.gain.setTargetAtTime(eau ? 0.05 + x * 0.3 : Math.min(0.6, 0.04 + x * (bois ? 1.1 : 0.55)) * (abri ? 1.3 : 1), t, 0.1);
+  rail.b.frequency.setTargetAtTime(eau ? 420 + v * 40 : 70 + v * (bois ? 9 : 5), t, 0.1);
+}
 
 /** Sons continus, ajustés à chaque image : cliquetis du lift et sirène d'arrêt. */
 export function ambiance({ lift = 0, alarme = false } = {}) {

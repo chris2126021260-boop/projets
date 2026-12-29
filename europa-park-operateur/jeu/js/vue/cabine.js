@@ -2,8 +2,10 @@
 import { QUARTIERS } from '../donnees/parc.js';
 import { stats, reglages, enregistrer } from '../sauvegarde.js';
 import * as son from '../son.js';
+import { FICHES } from '../moteur/imprevus.js';
 import { Synoptique, Profil } from './synoptique.js';
 import { Camera } from './camera.js';
+import { ouvrirStudio, prises, respirer } from './studio.js';
 
 const $ = (s) => document.querySelector(s);
 const entier = (n) => Math.round(n).toLocaleString('fr-FR');
@@ -22,7 +24,18 @@ const REFUS = {
   mouvement: 'Reset refusé : un train roule encore.',
   delai: 'Reset refusé : arrêt de sécurité en cours.',
   rien: 'Aucun défaut à réarmer.',
+  intrusion: 'Commande refusée : un visiteur est dans la zone interdite.',
+  malaise: 'Départ refusé : malaise à quai.',
+  salissure: 'Commande refusée : un siège est à nettoyer.',
+  appel: 'Reset refusé : appeler d’abord l’équipe par radio.',
+  equipe: 'Reset refusé : l’équipe est encore sur place.',
+  'mauvaise-equipe': 'Radio : « Ce n’est pas pour nous. »',
+  'arret-dabord': 'Radio : « Coupez d’abord, on n’entre pas tant que ça roule. »',
+  'deja-en-route': 'Radio : « On s’en occupe. »',
 };
+
+const PANNES = { lift: 'du lift', lancement: 'du lancement', traction: 'de la traction' };
+const CAMERAS = ['quai', 'circuit', 'train', 'passager'];
 
 export class Cabine {
   constructor() {
@@ -35,6 +48,9 @@ export class Cabine {
     });
     $('#urgence').addEventListener('pointerdown', () => this.urgence());
     $('#urgence').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.urgence(); } });
+    document.querySelectorAll('[data-equipe]').forEach((b) => b.addEventListener('pointerdown', () => this.appeler(b.dataset.equipe)));
+    $('#cam-suivante').addEventListener('click', () => { if (this.studio) { this.prise = CAMERAS[(CAMERAS.indexOf(this.prise) + 1) % CAMERAS.length]; this.direct = true; son.jouer.touche(); } });
+    $('#cam-taille').addEventListener('click', () => { this.agrandir(!this.grand); son.jouer.touche(); });
     $('#vitesse').addEventListener('click', () => { this.vitesse = { 1: 2, 2: 4, 4: 1 }[this.vitesse]; $('#vitesse').textContent = `×${this.vitesse}`; son.jouer.touche(); });
     $('#muet').addEventListener('click', () => { son.reveiller(); son.couper(!reglages.muet); enregistrer(); this.afficherMuet(); });
   }
@@ -46,18 +62,19 @@ export class Cabine {
 
   // --- Prise et fin de poste --------------------------------------------------------------------
 
-  ouvrir({ attraction, trace, automate }) {
+  ouvrir({ attraction, trace, automate }, terrain) {
     this.att = attraction;
     this.a = automate;
     this.engin = attraction.vehicule; // « train » ou « bateau », pour les messages
     this.stats = stats(attraction.id);
-    this.poste = { visiteurs: 0, departs: 0, debut: automate.temps };
+    this.poste = { visiteurs: 0, departs: 0, imprevus: 0, debut: automate.temps };
     this.annonce = null;
     this.vitesse = 1;
     $('#vitesse').textContent = '×1';
     automate.incidents = reglages.incidents;
     automate.signaler = (type, d) => this.evenement(type, d || {});
     automate.quai.prendrePoste();
+    if (reglages.incidents) automate.imprevus.commencer();
     $('#nom-poste').textContent = attraction.nom;
     $('#quartier-poste').textContent = QUARTIERS[attraction.quartier].nom;
     document.querySelector('[data-geste=depart]').textContent = `Départ ${this.engin}`;
@@ -73,6 +90,63 @@ export class Cabine {
     this.profil = new Profil($('#profil'), attraction, trace);
     this.camera = new Camera($('#camera'), automate);
     this.prochainTexte = 0;
+    this.ouvrirCameras({ attraction, trace, automate }, terrain);
+  }
+
+  // --- Caméras ------------------------------------------------------------------------------------
+
+  /** La caméra dessinée sert tout de suite ; les vues 3D prennent le relais dès qu'elles sont prêtes. */
+  async ouvrirCameras(entree, terrain) {
+    this.studio = null;
+    this.prise = 'quai';
+    this.suivi = null;
+    this.agrandir(false);
+    $('#surveillance').classList.remove('en3d');
+    $('#cam-taille').hidden = true;
+    $('#cam-nom').textContent = 'CAM 1 · QUAI';
+    await respirer();
+    if (this.a !== entree.automate) return;
+    const [studio, vues] = await Promise.all([ouvrirStudio(entree, terrain), prises().catch(() => null)]);
+    if (!studio || !vues || this.a !== entree.automate) return;
+    this.studio = studio;
+    this.vues = vues;
+    studio.monde.visiteur = null;
+    studio.monde.mains.visible = false;
+    studio.installer($('#surveillance'));
+    $('#surveillance').classList.add('en3d');
+    $('#cam-taille').hidden = false;
+    this.pause = 0; this.cumul = 0; this.direct = true;
+  }
+
+  /** Grande image à la place du schéma, ou petite image dans la console. */
+  agrandir(oui) {
+    this.grand = oui;
+    $('#cabine').classList.toggle('grande-camera', oui);
+    const s = $('#surveillance');
+    if (oui) document.querySelector('.ecran').prepend(s); else $('#voyants').before(s);
+    $('#cam-taille').textContent = oui ? 'Réduire' : 'Agrandir';
+    this.studio?.recalibrer();
+  }
+
+  filmer(dt) {
+    // Petite image : trente par seconde suffisent, le téléphone chauffe moins.
+    this.cumul += dt; this.pause++;
+    if (!this.grand && this.pause % 2) return;
+    const { a, vues, studio } = this;
+    const { monde, camera } = studio;
+    const duree = this.cumul; this.cumul = 0;
+    const lieu = a.imprevus.actif && monde.equipe.lieu && this.surIncident;
+    const t = this.suivi ?? a.trains.find((x) => x !== a.quai.train) ?? a.trains[0];
+    monde.visiteur = null;
+    let nom;
+    if (lieu) { vues.imprevu(monde, camera); nom = 'CAM 5 · INCIDENT'; } else if (this.prise === 'quai') { vues.quai(monde, camera); nom = 'CAM 1 · QUAI'; } else if (this.prise === 'circuit') { vues.circuit(monde, camera); nom = 'CAM 2 · CIRCUIT'; } else if (this.prise === 'train') { vues.train(monde, camera, t, duree * this.vitesse, this.direct); nom = `CAM 3 · ${this.engin.toUpperCase()} ${t.no}`; } else {
+      monde.visiteur = { train: t, siege: 0 };
+      vues.passager(monde, camera, t, 0);
+      nom = `CAM 4 · À BORD DU ${t.no}`;
+    }
+    this.direct = false;
+    ecrire($('#cam-nom'), nom);
+    studio.dessiner(duree / (this.grand ? 1 : 2), duree * this.vitesse);
   }
 
   /** Quitte le poste et renvoie le bilan à afficher sur le plan, ou null si rien n'a été fait. */
@@ -80,6 +154,9 @@ export class Cabine {
     if (!this.a) return null;
     this.a.signaler = () => {};
     this.a.incidents = false;
+    this.a.imprevus.annuler();
+    this.studio = null;
+    this.agrandir(false);
     this.a.consigne = 1;
     this.a.rotation = true;
     son.ambiance({});
@@ -141,6 +218,15 @@ export class Cabine {
     this.annoncer(REFUS[cause] || 'Commande refusée.', 'attention', 2600);
   }
 
+  appeler(equipe) {
+    if (!this.a) return;
+    son.reveiller();
+    this.vibrer(12);
+    const cause = this.a.imprevus.appeler(equipe);
+    son.jouer.radio();
+    if (cause) this.annoncer(REFUS[cause] ?? '', 'attention', 2600);
+  }
+
   urgence() {
     if (!this.a) return;
     son.reveiller();
@@ -167,16 +253,31 @@ export class Cabine {
         s.meilleureSerie = Math.max(s.meilleureSerie, s.serie);
         this.poste.visiteurs += d.passagers; this.poste.departs++;
         son.jouer.depart();
+        this.suivi = d.train;
         enregistrer();
         break;
       case 'urgence':
-        s.urgences++; s.serie = 0;
+        s.urgences++;
+        if (this.a.imprevus.actif?.type !== 'intrusion') s.serie = 0; // couper pour une intrusion, c'est le bon geste
         enregistrer();
         break;
       case 'securite':
         // Une panne de capteur n'est pas la faute de l'opérateur : sa série continue.
         if (d.cause === 'depart-force') { s.securites++; s.serie = 0; this.vibrer([60, 40, 60, 40, 60]); }
         this.causeArret = d;
+        enregistrer();
+        break;
+      case 'imprevu':
+        son.jouer.radio(); this.vibrer([40, 60, 40]);
+        if (d.type === 'orage') setTimeout(() => son.jouer.tonnerre(), 1200);
+        this.surIncident = true;
+        break;
+      case 'imprevu-phase': if (d.phase === 'travail') son.jouer.radio(); break;
+      case 'imprevu-faute': s.serie = 0; son.jouer.refus(); enregistrer(); break;
+      case 'imprevu-fin':
+        son.jouer.confirme();
+        if (!d.faute) { s.imprevus++; this.poste.imprevus++; }
+        this.direct = true;
         enregistrer();
         break;
       case 'reset': son.jouer.essai(); break;
@@ -201,12 +302,42 @@ export class Cabine {
 
   // --- Affichage --------------------------------------------------------------------------------
 
+  /** Ce que demande l'imprévu en cours, ou null si l'embarquement peut continuer. */
+  etapeImprevu() {
+    const { a } = this;
+    const i = a.imprevus.actif;
+    if (!i) return null;
+    const n = i.bloc + 1;
+    const signale = i.phase === 'signale'; const route = i.phase === 'route';
+    switch (i.type) {
+      case 'intrusion':
+        if (signale) return a.arret ? ['Appeler la Sécurité.', 'alarme', 'securite'] : ['Un visiteur a passé les portillons. Arrêt d’urgence !', 'alarme', 'urgence'];
+        return [route ? 'La Sécurité arrive.' : 'La Sécurité raccompagne le visiteur.', 'attention', null];
+      case 'malaise':
+        if (signale) return [`Malaise à quai. Retenir le ${this.engin}, appeler les Secours.`, 'alarme', 'secours'];
+        if (route && this.att.harnais && a.quai.cmdHarnais) return ['Les Secours arrivent. Déverrouiller les harnais.', 'attention', 'deverrouiller'];
+        return [route ? 'Les Secours arrivent.' : 'Les Secours s’occupent du visiteur.', 'attention', null];
+      case 'salissure':
+        if (signale) return [`Un siège du ${this.engin} est sale. Appeler le Nettoyage.`, 'attention', 'nettoyage'];
+        return [route ? 'Le Nettoyage arrive.' : 'Nettoyage en cours.', 'attention', null];
+      case 'panne':
+        if (signale) return [`Panne ${PANNES[i.genre]}, bloc ${n}. Appeler la Technique.`, 'alarme', 'technique'];
+        return [route ? 'La Technique arrive sur place.' : `Réparation ${PANNES[i.genre]} en cours.`, 'attention', null];
+      case 'objet':
+        return signale ? [`Sac tombé sur la voie, bloc ${n}. Appeler la Technique.`, 'attention', 'technique'] : null;
+      default:
+        return signale ? ['Orage annoncé, aucun départ. Prévenir la file par une Annonce.', 'attention', 'annonce'] : null;
+    }
+  }
+
   /** L'étape en cours : [texte, classe, commande à faire clignoter]. */
   etape() {
     const { a } = this;
     const q = a.quai;
     const b = this.engin === 'bateau';
     const immobile = a.trains.every((t) => t.v < 0.05);
+    const imprevu = this.etapeImprevu();
+    if (imprevu) return imprevu;
     if (a.arret === 'urgence') {
       if (!immobile) return [`Arrêt d’urgence. Les ${this.engin}${b ? 'x' : 's'} s’arrêtent dans leurs blocs.`, 'alarme', null];
       if (a.urgenceEnfoncee) return ['Tout est immobile. Toucher le coup-de-poing pour le relever.', 'alarme', null];
@@ -214,7 +345,7 @@ export class Cabine {
     }
     if (a.arret === 'securite') {
       const n = this.causeArret ? this.causeArret.bloc + 1 : '';
-      const cause = this.causeArret?.cause === 'capteur' ? `Capteur du bloc ${n} en défaut` : `Départ forcé, bloc ${n} occupé`;
+      const cause = { capteur: `Capteur du bloc ${n} en défaut`, panne: 'Panne réparée', intrusion: 'Voie dégagée', orage: 'Départ donné pendant l’orage' }[this.causeArret?.cause] ?? `Départ forcé, bloc ${n} occupé`;
       const reste = Math.ceil(a.finArret - a.temps);
       if (a.urgenceEnfoncee) return ['Toucher le coup-de-poing pour le relever.', 'alarme', null];
       if (reste > 0) return [`${cause}. Arrêt de sécurité, ${reste} s.`, 'alarme', null];
@@ -236,6 +367,9 @@ export class Cabine {
     if (q.barrieres > 0) return ['Fermeture des barrières.', '', null];
     if (this.att.harnais && !q.cmdHarnais) return [`${q.montes} à bord. Verrouiller les harnais.`, '', 'verrouiller'];
     if (!q.harnaisSurs) return ['Contrôle des harnais.', '', null];
+    const actif = a.imprevus.actif;
+    if (actif?.type === 'orage') return [`Prêt. Orage : attendre encore ${Math.max(1, Math.ceil((1 - a.imprevus.avancement) * 48))} s.`, 'attention', null];
+    if (q.blocSuivant === a.imprevus.blocInterdit) return [`Prêt. Bloc ${q.blocSuivant + 1} fermé : la Technique est sur la voie.`, 'attention', null];
     if (!a.libre(q.blocSuivant)) return [`Prêt. Attendre : bloc ${q.blocSuivant + 1} occupé.`, 'attention', null];
     if (!q.voieLibre) return ['Prêt. Attendre la recharge du lancement.', 'attention', null];
     return ['Voie libre. Départ autorisé.', 'pret', 'depart'];
@@ -247,7 +381,7 @@ export class Cabine {
     a.avancer(Math.min(dt, 0.1) * this.vitesse);
     this.synoptique.dessiner(a);
     this.profil.dessiner(a);
-    this.camera.dessiner(dt * this.vitesse);
+    if (this.studio) this.filmer(dt); else this.camera.dessiner(dt * this.vitesse);
 
     const enLift = a.marche && this.zonesLift.some((z) => a.trains.some((t) => t.zone?.s0 === z.s0 && t.v > 0.2));
     son.ambiance({ lift: enLift ? (this.zonesLift[0].v ?? 2.4) : 0, alarme: !!a.arret && (a.urgenceEnfoncee || a.temps < a.finArret) });
@@ -278,6 +412,11 @@ export class Cabine {
       b.classList.toggle('suggere', reglages.aide && suite === g && g !== 'depart');
     });
     $('#urgence').setAttribute('aria-pressed', a.urgenceEnfoncee);
+    $('#urgence').classList.toggle('suggere', reglages.aide && suite === 'urgence');
+    const actif = a.imprevus.actif;
+    $('#radio').hidden = !actif;
+    $('#mesures').hidden = !!actif;
+    if (actif) document.querySelectorAll('[data-equipe]').forEach((b) => { b.classList.toggle('suggere', reglages.aide && suite === b.dataset.equipe); b.classList.toggle('appelee', actif.phase !== 'signale' && FICHES[actif.type].equipe === b.dataset.equipe); });
     ecrire($('#gravure-urgence'), a.urgenceEnfoncee ? 'Toucher pour relever' : 'Arrêt d’urgence');
 
     // Mesures

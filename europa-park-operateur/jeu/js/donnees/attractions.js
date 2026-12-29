@@ -24,6 +24,11 @@
 //  Points (pts) : [x, y, altitude] en mètres. L'échelle horizontale est recalculée pour que la
 //  longueur totale soit exactement « longueur ». 'X' en 4e position : demi-tour ou plateau.
 //
+//  Pour la vue 3D : « suivi: true » dans une boucle (le train garde la tête vers le centre), et
+//  « vrille: [[début, fin, degrés], …] » pour les tonneaux, début et fin entre 0 et 1 dans le
+//  tronçon. « faceApres » donne le sens du train après chaque 'X' ; « devers », l'inclinaison
+//  maximale en virage ; « bassin », la demi-largeur d'un bassin d'amerrissage.
+//
 //  Vérifier après une modification : « npm test » (collisions, blocages, vitesses, débit).
 //
 //  Les chiffres viennent d'Europa-Park, de Wikipédia, de RCDB et de coaster.cloud (voir README).
@@ -60,6 +65,7 @@ export const ATTRACTIONS = [
     longueur: 1385,
     duree: '3 min',
     inversions: 7,
+    faceApres: [-1, 1], // après le plateau : marche arrière ; après la rampe : marche avant
     harnais: true,
     demande: 1650, // visiteurs par heure qui viennent faire la queue
     longueurTrain: 10,
@@ -82,19 +88,19 @@ export const ATTRACTIONS = [
       { t: 'gare', nom: 'Quai d’embarquement', bloc: 'Embarquement', tapis: 0.3, v: 3, acc: 1.3, pts: [[-56, 0, 3]] },
       { t: 'transport', nom: 'Laboratoire de Tesla', bloc: 'Laboratoire', v: 3.2, pts: [[-44, 0, 3], [-35, 6, 3], [-29, 15, 3], [-20, 20, 3], [-8, 20, 3]] },
       { t: 'lsm', nom: 'Lancement 1', bloc: 'Lancement 1', vFin: 27.8, recharge: 10, pts: [[34, 20, 3]] },
-      { t: 'libre', nom: 'Montée à 105° et plongée', pts: [[41, 20, 5], [44, 20, 10], [43, 20, 20], [40, 20, 29], [35, 20.5, 32.5], [29, 22, 29], [25, 25, 18], [28, 33, 8], [38, 41, 4], [52, 44, 5]] },
-      { t: 'libre', nom: 'Zero-G stall et corkscrew', pts: [[66, 43, 14], [80, 40, 20], [94, 36, 15], [106, 28, 6], [117, 17, 7], [123, 5, 13], [118, -6, 11], [106, -12, 7]] },
+      { t: 'libre', nom: 'Montée à 105° et plongée', suivi: true, pts: [[41, 20, 5], [44, 20, 10], [43, 20, 20], [40, 20, 29], [35, 20.5, 32.5], [29, 22, 29], [25, 25, 18], [28, 33, 8], [38, 41, 4], [52, 44, 5]] },
+      { t: 'libre', nom: 'Zero-G stall et corkscrew', vrille: [[0.12, 0.3, 180], [0.42, 0.58, 180], [0.72, 0.95, 360]], pts: [[66, 43, 14], [80, 40, 20], [94, 36, 15], [106, 28, 6], [117, 17, 7], [123, 5, 13], [118, -6, 11], [106, -12, 7]] },
       { t: 'frein', nom: 'Frein de bloc 1', v: 6, pts: [[98, -14, 8.5], [68, -14, 9]] },
       { t: 'lsm', nom: 'Lancement 2', bloc: 'Lancement 2', vFin: 22, recharge: 8, pts: [[42, -14, 9]] },
-      { t: 'libre', nom: 'Top-hat et dive loop', pts: [[32, -15, 9], [18, -18, 17], [4, -24, 26], [-7, -35, 22], [-4, -47, 10], [10, -52, 5], [28, -51, 13], [44, -49, 19], [60, -51, 11], [74, -56, 6]] },
+      { t: 'libre', nom: 'Top-hat et dive loop', vrille: [[0.56, 0.8, 360]], pts: [[32, -15, 9], [18, -18, 17], [4, -24, 26], [-7, -35, 22], [-4, -47, 10], [10, -52, 5], [28, -51, 13], [44, -49, 19], [60, -51, 11], [74, -56, 6]] },
       { t: 'frein', nom: 'Frein du plateau', v: 3, pts: [[88, -62, 10], [120, -66, 11]] },
       { t: 'plateau', nom: 'Plateau tournant', bloc: 'Plateau', duree: 5, v: 2.6, pts: [[128, -66, 11, 'X'], [128, -58, 11]] },
       { t: 'lsm', nom: 'Lancement 3, marche arrière', bloc: 'Rampe', vFin: 19.8, recharge: 8, pts: [[128, -30, 11]] },
       { t: 'libre', nom: 'Rampe de rebroussement', pts: [[128, -22, 12.5], [128, -16.5, 18], [128, -15, 24], [128, -14.5, 29.5, 'X'], [128, -15, 24], [128, -16.5, 18], [128, -22, 12.5], [128, -30, 11]] },
       { t: 'lsm', nom: 'Lancement 4, marche avant', vFin: 24, recharge: 8, pts: [[128, -58, 11], [128, -72, 11]] },
-      { t: 'libre', nom: 'Immelmann et corkscrew', pts: [[128, -82, 12], [126, -96, 21], [116, -108, 28], [101, -111, 22], [90, -104, 11], [79, -94, 9]] },
+      { t: 'libre', nom: 'Immelmann et corkscrew', vrille: [[0.1, 0.45, 360], [0.62, 0.9, 360]], pts: [[128, -82, 12], [126, -96, 21], [116, -108, 28], [101, -111, 22], [90, -104, 11], [79, -94, 9]] },
       { t: 'frein', nom: 'Frein de bloc 3', v: 13, pts: [[66, -88, 12], [38, -86, 12]] },
-      { t: 'libre', nom: 'Bosses et tonneau final', bloc: 'Final', pts: [[26, -87, 9], [12, -89, 4], [-2, -87, 8], [-14, -79, 11], [-24, -67, 6]] },
+      { t: 'libre', nom: 'Bosses et tonneau final', bloc: 'Final', vrille: [[0.3, 0.6, 360]], pts: [[26, -87, 9], [12, -89, 4], [-2, -87, 8], [-14, -79, 11], [-24, -67, 6]] },
       { t: 'frein', nom: 'Frein final 1', v: 5, pts: [[-32, -57, 6.5], [-58, -44, 6.5]] },
       { t: 'frein', nom: 'Frein final 2', bloc: 'Frein final', v: 4, pts: [[-86, -34, 6]] },
       { t: 'transport', nom: 'Retour au quai', bloc: 'Retour', decoupe: 2, v: 3, pts: [[-104, -26, 5], [-112, -14, 4], [-105, -3, 3], [-90, 0, 3]] },
@@ -153,6 +159,7 @@ export const ATTRACTIONS = [
 
   {
     id: 'eurosat',
+    interieur: true,
     nom: 'Eurosat – CanCan Coaster',
     nomCourt: 'Eurosat',
     quartier: 'france',
@@ -248,12 +255,12 @@ export const ATTRACTIONS = [
       { t: 'transport', nom: 'Sas de lancement', bloc: 'Sas', pause: 2, v: 2, pts: [[20, 28, 3]] },
       { t: 'lsm', nom: 'Piste de lancement', bloc: 'Lancement', vFin: 27.8, recharge: 12, pts: [[98, 28, 3]] },
       { t: 'libre', nom: 'Colline et fer à cheval', pts: [[108, 28, 5], [120, 28, 15], [130, 27, 28], [140, 23, 36.5], [147, 14, 38], [150, 3, 36], [144, -9, 29], [131, -13, 18], [116, -11, 6], [100, -9, 1.5]] },
-      { t: 'libre', nom: 'Boucle verticale', pts: [[84, -8, 2.5], [75, -7, 10], [73, -6.5, 20], [78, -6, 30], [85, -5.5, 33.5], [92, -5, 30], [97, -4.5, 20], [95, -4, 10], [86, -3, 2.5], [72, -3, 2]] },
+      { t: 'libre', nom: 'Boucle verticale', suivi: true, pts: [[84, -8, 2.5], [75, -7, 10], [73, -6.5, 20], [78, -6, 30], [85, -5.5, 33.5], [92, -5, 30], [97, -4.5, 20], [95, -4, 10], [86, -3, 2.5], [72, -3, 2]] },
       { t: 'libre', nom: 'Virage', pts: [[58, -6, 6], [44, -14, 14]] },
       { t: 'frein', nom: 'Frein de mi-parcours', v: 12, pts: [[34, -20, 15.5], [2, -36, 16]] },
-      { t: 'libre', nom: 'Fer à cheval vrillé', bloc: 'Seconde moitié', pts: [[-10, -42, 12], [-24, -49, 3], [-38, -56, 5], [-50, -66, 13], [-58, -80, 12], [-50, -92, 14], [-34, -90, 12], [-24, -78, 9], [-14, -64, 3]] },
+      { t: 'libre', nom: 'Fer à cheval vrillé', bloc: 'Seconde moitié', vrille: [[0.28, 0.48, 360], [0.68, 0.88, 360]], pts: [[-10, -42, 12], [-24, -49, 3], [-38, -56, 5], [-50, -66, 13], [-58, -80, 12], [-50, -92, 14], [-34, -90, 12], [-24, -78, 9], [-14, -64, 3]] },
       { t: 'libre', nom: 'Bosse dans la boucle', pts: [[6, -54, 2.5], [40, -46, 2.5], [66, -34, 5], [80, -20, 11], [86, -4, 13], [87, 12, 10], [84, 28, 8.5], [76, 40, 4]] },
-      { t: 'libre', nom: 'Vrille finale', pts: [[60, 48, 5], [44, 50, 8], [30, 50, 8.5], [16, 50, 7]] },
+      { t: 'libre', nom: 'Vrille finale', vrille: [[0.15, 0.85, 360]], pts: [[60, 48, 5], [44, 50, 8], [30, 50, 8.5], [16, 50, 7]] },
       { t: 'frein', nom: 'Frein final 1', v: 5, pts: [[8, 50, 7], [-26, 48, 6.5]] },
       { t: 'frein', nom: 'Frein final 2', bloc: 'Frein final', v: 3.5, pts: [[-54, 47, 6]] },
       { t: 'transport', nom: 'Retour au quai', bloc: 'Retour', v: 3, pts: [[-78, 46, 5], [-96, 40, 4], [-100, 28, 3.3], [-94, 17, 3], [-80, 14, 3]] },
@@ -284,6 +291,7 @@ export const ATTRACTIONS = [
     voitures: 12,
     couleur: '#c98a3b',
     rail: '#8a5a2e',
+    devers: 48,
     frottement: 0.012,
     air: 0.00025,
     temps: { montee: 23, descente: 12 },
@@ -453,13 +461,13 @@ export const ATTRACTIONS = [
       { t: 'eau', nom: 'Canal du temple', bloc: 'Canal A', decoupe: 3, v: 1.8, pts: [[14, 21, 3], [26, 26, 3], [38, 26, 3], [46, 18, 3]] },
       { t: 'lift', nom: 'Premier lift', bloc: 'Lift 1', decoupe: 2, v: 1.9, pts: [[48, 8, 4], [48, -28, 17.5], [48, -34, 18]] },
       { t: 'libre', nom: 'Première descente', bloc: 'Descente 1', pts: [[46, -42, 17], [38, -50, 10], [26, -53, 5], [12, -51, 8], [0, -45, 8], [-10, -36, 4]] },
-      { t: 'eau', nom: 'Premier amerrissage', v: 2.2, pts: [[-17, -28, 2.6], [-26, -18, 2.6]] },
+      { t: 'eau', nom: 'Premier amerrissage', v: 2.2, bassin: 5, pts: [[-17, -28, 2.6], [-26, -18, 2.6]] },
       { t: 'eau', nom: 'Bassin des ruines', bloc: 'Bassin', decoupe: 5, v: 2, pts: [[-36, -10, 2.6], [-48, -10, 2.6], [-58, -18, 2.6], [-60, -30, 2.6], [-54, -40, 2.6], [-44, -46, 2.6], [-40, -56, 2.6]] },
       { t: 'lift', nom: 'Second lift', bloc: 'Lift 2', decoupe: 2, v: 1.9, pts: [[-34, -63, 3.6], [6, -74, 22.4], [12, -75.5, 23]] },
       { t: 'libre', nom: 'Parcours sur rails', bloc: 'Descente 2', pts: [[20, -77, 22], [32, -78, 10], [46, -74, 2.6], [58, -65, 9], [66, -52, 13.5]] },
       { t: 'frein', nom: 'Frein de bloc', v: 5, pts: [[70, -42, 14], [71, -24, 13.8]] },
       { t: 'libre', nom: 'Grande descente', bloc: 'Splash', pts: [[71, -14, 13], [71, 2, 5], [70, 12, 2]] },
-      { t: 'eau', nom: 'Grande vague', v: 2.4, pts: [[69, 20, 1.6], [66, 40, 1.6]] },
+      { t: 'eau', nom: 'Grande vague', v: 2.4, bassin: 6, pts: [[69, 20, 1.6], [66, 40, 1.6]] },
       { t: 'eau', nom: 'Canal du retour', bloc: 'Canal B', decoupe: 6, v: 2, pts: [[58, 50, 1.6], [44, 54, 1.8], [28, 50, 2], [12, 44, 2.2], [-4, 46, 2.4], [-20, 50, 2.6], [-34, 46, 2.8], [-40, 36, 3], [-36, 26, 3], [-26, 21, 3], [-10, 20, 3]] },
     ],
   },
@@ -471,6 +479,7 @@ export const ATTRACTIONS = [
     nomCourt: 'Atlantica',
     quartier: 'portugal',
     annee: 2005,
+    faceApres: [-1, 1], // entre les deux plateaux, le bateau descend en marche arrière
     type: 'Super splash',
     constructeur: 'Mack Rides',
     propulsion: 'Lift à chaîne, deux plateaux tournants',
@@ -511,7 +520,7 @@ export const ATTRACTIONS = [
       { t: 'plateau', nom: 'Plateau tournant 2', duree: 5, v: 1.8, pts: [[64, -30, 26, 'X'], [58, -30, 26]] },
       { t: 'transport', nom: 'Sortie du plateau', v: 1.8, pts: [[52, -30, 26]] },
       { t: 'libre', nom: 'Grand plongeon', bloc: 'Plongeon', pts: [[45, -30, 24], [35, -30, 12], [26, -30, 2.5], [21, -30, 1]] },
-      { t: 'eau', nom: 'Bassin d’arrivée', v: 2.4, dec: 9, pts: [[14, -30, 1.2], [-20, -30, 1.4]] },
+      { t: 'eau', nom: 'Bassin d’arrivée', v: 2.4, dec: 9, bassin: 7, pts: [[14, -30, 1.2], [-20, -30, 1.4]] },
       { t: 'eau', nom: 'Canal du retour', bloc: 'Retour', decoupe: 2, v: 2.2, pts: [[-32, -26, 1.6], [-34, -17, 1.8], [-24, -12, 2], [-4, -13, 2], [16, -14, 2], [34, -14, 2], [44, -10, 2], [43, -2, 2], [34, 0, 2]] },
     ],
   },
@@ -519,6 +528,7 @@ export const ATTRACTIONS = [
   // ---------------------------------------------------------------------------------- HOLLANDE ----
   {
     id: 'batavia',
+    interieur: true,
     nom: 'Pirates en Batavia',
     nomCourt: 'Batavia',
     quartier: 'hollande',

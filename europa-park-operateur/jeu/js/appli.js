@@ -9,6 +9,7 @@ import * as son from './son.js';
 import { Plan } from './vue/plan.js';
 import { Cabine } from './vue/cabine.js';
 import { Livre } from './vue/livre.js';
+import { Visiteur } from './vue/visiteur.js';
 
 const $ = (s) => document.querySelector(s);
 const entier = (n) => Math.round(n).toLocaleString('fr-FR');
@@ -28,7 +29,7 @@ for (const p of parc.values()) for (let t = 0; t < 90; t += 0.1) avancerSeule(p,
 
 // --- Vues -----------------------------------------------------------------------------------------
 
-const VUES = ['plan', 'cabine', 'livre', 'reglages'];
+const VUES = ['plan', 'cabine', 'visite', 'livre', 'reglages'];
 let pile = ['plan'];
 let bilan = null;
 let choix = null;
@@ -36,7 +37,8 @@ let quartierChoisi = null;
 
 const plan = new Plan($('#carte'), parc, { choisir });
 const cabine = new Cabine();
-const livre = new Livre(parc, (id) => { pile = ['plan']; piloter(id); });
+const visiteur = new Visiteur();
+const livre = new Livre(parc, (id) => { pile = ['plan']; piloter(id); }, (id) => { pile = ['plan']; visiter(id); });
 
 function montrer(vue) {
   for (const v of VUES) $(`#${v}`).hidden = v !== vue;
@@ -55,6 +57,7 @@ function retour() {
   }
   const quittee = pile.pop();
   if (quittee === 'cabine') { bilan = cabine.fermer(); actualiserVolet(); }
+  if (quittee === 'visite') visiteur.fermer();
   montrer(pile[pile.length - 1]);
   return true;
 }
@@ -64,7 +67,16 @@ function piloter(id) {
   bilan = null;
   choisir(id);
   aller('cabine');
-  cabine.ouvrir(parc.get(id));
+  cabine.ouvrir(parc.get(id), plan);
+}
+
+/** Entrer dans l'attraction en simple visiteur, et monter à bord. */
+function visiter(id) {
+  if (cabine.a) cabine.fermer();
+  bilan = null;
+  choisir(id);
+  aller('visite');
+  visiteur.ouvrir(parc.get(id), plan);
 }
 
 // --- Plan : quartiers et volet de l'attraction choisie ----------------------------------------------
@@ -100,12 +112,12 @@ function actualiserVolet() {
   if (choix) {
     const { attraction: a } = parc.get(choix);
     volet.style.setProperty('--q', QUARTIERS[a.quartier].couleur);
-    const fin = bilan && `<p class="bilan">Fin de poste : ${entier(bilan.visiteurs)} visiteurs embarqués en ${bilan.departs} départ${bilan.departs > 1 ? 's' : ''}, ${Math.max(1, Math.round(bilan.duree / 60))} min.</p>`;
+    const fin = bilan && `<p class="bilan">Fin de poste : ${entier(bilan.visiteurs)} visiteurs embarqués en ${bilan.departs} départ${bilan.departs > 1 ? 's' : ''}, ${Math.max(1, Math.round(bilan.duree / 60))} min.${bilan.imprevus ? ` ${bilan.imprevus} imprévu${bilan.imprevus > 1 ? 's' : ''} résolu${bilan.imprevus > 1 ? 's' : ''}.` : ''}</p>`;
     volet.innerHTML = `${fin || ''}<button class="bouton-clair" data-fermer>Fermer</button><h2>${a.nom}</h2>
       <p class="sous">${QUARTIERS[a.quartier].nom}, ${a.annee}. ${a.type}.</p>
       <dl><div><dt>${a.vehicule === 'bateau' ? 'Bateaux' : 'Trains'}</dt><dd>${a.trains}</dd></div>
         <div><dt>File</dt><dd data-file></dd></div><div><dt>Attente</dt><dd data-attente></dd></div><div><dt>Débit par heure</dt><dd data-debit></dd></div></dl>
-      <div class="actions"><button class="principal" data-piloter>Prendre le poste</button><button class="bouton-clair" data-fiche>Fiche</button></div>`;
+      <div class="actions"><button class="principal" data-piloter>Prendre le poste</button><button class="principal clair" data-visiter>Monter à bord</button><button class="bouton-clair" data-fiche>Fiche</button></div>`;
     actualiserMesures();
   }
   const paysage = matchMedia('(orientation: landscape) and (max-height: 620px)').matches;
@@ -127,6 +139,7 @@ function actualiserMesures() {
 $('#volet').addEventListener('click', (e) => {
   if (e.target.closest('[data-fermer]')) { choisir(null); return; }
   if (e.target.closest('[data-piloter]')) piloter(choix);
+  if (e.target.closest('[data-visiter]')) visiter(choix);
   if (e.target.closest('[data-fiche]')) { aller('livre'); livre.ouvrir(choix); }
 });
 
@@ -173,6 +186,7 @@ function image(t) {
   const vue = pile[pile.length - 1];
   // Pendant qu'on lit une fiche depuis la cabine, l'attraction est en pause : rien ne se perd.
   if (vue === 'cabine') cabine.image(dt);
+  if (vue === 'visite') visiteur.image(dt);
   if (vue !== 'plan') return;
   for (const p of parc.values()) avancerSeule(p, dt);
   plan.dessiner(dt);
@@ -184,6 +198,7 @@ function suspendre() {
   actif = false;
   enregistrer();
   son.ambiance({});
+  son.trajet({});
   son.endormir();
 }
 
@@ -191,7 +206,7 @@ function reprendre() {
   if (actif) return;
   actif = true;
   avant = performance.now();
-  if (pile[pile.length - 1] === 'cabine') son.reveiller();
+  if (['cabine', 'visite'].includes(pile[pile.length - 1])) son.reveiller();
   requestAnimationFrame(image);
 }
 
@@ -201,7 +216,7 @@ document.addEventListener('visibilitychange', () => (document.hidden ? suspendre
 window.operateurRetour = retour;
 window.operateurPause = suspendre;
 window.operateurReprise = reprendre;
-window.operateur = { parc, plan, cabine, piloter }; // pour les essais
+window.operateur = { parc, plan, cabine, visiteur, piloter, visiter }; // pour les essais
 
 document.fonts.ready.then(() => { plan.cache.zoom = 0; });
 requestAnimationFrame(image);

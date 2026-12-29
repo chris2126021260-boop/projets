@@ -9,10 +9,11 @@ const nombre = (n, unite = '') => (n === null || n === undefined ? 'non publié'
 const duree = (s) => (s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, '0')}`);
 
 export class Livre {
-  /** @param parc Map id → { attraction, trace } ; piloter(id) ouvre la cabine */
-  constructor(parc, piloter) {
+  /** @param parc Map id → { attraction, trace } ; piloter(id) ouvre la cabine, visiter(id) la visite */
+  constructor(parc, piloter, visiter) {
     this.parc = parc;
     this.piloter = piloter;
+    this.visiter = visiter;
     this.no = 0; // 0 : sommaire
     this.pages = [null, ...ATTRACTIONS.map((a) => a.id)];
     const quartiers = [...new Set(ATTRACTIONS.map((a) => a.quartier))];
@@ -24,9 +25,10 @@ export class Livre {
     $('#page-avant').addEventListener('click', () => this.aller(this.no - 1));
     $('#page-apres').addEventListener('click', () => this.aller(this.no + 1));
     $('#page').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-page], [data-piloter]');
+      const b = e.target.closest('[data-page], [data-piloter], [data-visiter]');
       if (b?.dataset.page) this.aller(Number(b.dataset.page));
       if (b?.dataset.piloter) this.piloter(b.dataset.piloter);
+      if (b?.dataset.visiter) this.visiter(b.dataset.visiter);
     });
     // Tourner la page d'un geste horizontal.
     let depart = null;
@@ -89,6 +91,8 @@ export class Livre {
         <tr><th>Visiteurs embarqués</th><td>${nombre(t.visiteurs)}</td></tr>
         <tr><th>Départs donnés</th><td>${nombre(t.departs)}</td></tr>
         <tr><th>Meilleure série sans arrêt</th><td>${nombre(t.meilleureSerie)}</td></tr>
+        <tr><th>Imprévus résolus</th><td>${nombre(t.imprevus)}</td></tr>
+        <tr><th>Tours faits en visiteur</th><td>${nombre(t.tours)}</td></tr>
       </table>
       <ul class="sommaire">${lignes}</ul>`;
   }
@@ -119,6 +123,8 @@ export class Livre {
       ['Meilleure série', nombre(s.meilleureSerie)],
       ['Arrêts d’urgence', nombre(s.urgences)],
       ['Départs forcés', nombre(s.securites)],
+      ['Imprévus résolus', nombre(s.imprevus)],
+      ['Tours faits en visiteur', nombre(s.tours)],
       ['Temps aux commandes', duree(s.secondes)],
     ];
     return `<p class="quartier">${QUARTIERS[a.quartier].nom}</p>
@@ -138,7 +144,7 @@ export class Livre {
       <table>${technique.map(ligne).join('')}</table>
       <h3>Mes statistiques</h3>
       <table>${bilan.map(ligne).join('')}</table>
-      <button class="principal" data-piloter="${a.id}">Prendre le poste</button>
+      <div class="actions"><button class="principal" data-piloter="${a.id}">Prendre le poste</button><button class="principal clair" data-visiter="${a.id}">Monter à bord</button></div>
       </div></div>`;
   }
 

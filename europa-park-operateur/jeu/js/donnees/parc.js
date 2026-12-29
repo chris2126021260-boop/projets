@@ -28,14 +28,14 @@ export const CONTOUR = [
   [980, 800], [760, 835], [520, 838], [300, 830], [120, 800], [60, 690], [20, 560], [45, 420], [30, 260],
 ];
 
-/** Emplacement des circuits : centre, échelle, rotation (radians). */
+/** Emplacement des circuits : centre, échelle, rotation (radians) ; « cote » impose le côté du quai. */
 export const EMPLACEMENTS = {
   'silver-star': { x: 330, y: 100, echelle: 0.78, rotation: 0.02 },
   eurosat: { x: 235, y: 285, echelle: 0.95, rotation: 0.3, dome: true },
   poseidon: { x: 500, y: 268, echelle: 0.85, rotation: 0.1 },
   voltron: { x: 790, y: 150, echelle: 0.86, rotation: 0.05 },
   'euro-mir': { x: 1040, y: 255, echelle: 0.95, rotation: -0.15, tour: true },
-  batavia: { x: 640, y: 420, echelle: 0.95, rotation: 0.1, halle: true },
+  batavia: { x: 640, y: 420, echelle: 0.95, rotation: 0.1, halle: true, cote: -1 },
   arthur: { x: 325, y: 660, echelle: 1, rotation: -0.1 },
   atlantica: { x: 1040, y: 460, echelle: 1.1, rotation: 0.2 },
   wodan: { x: 1000, y: 615, echelle: 0.85, rotation: 0.25 },
