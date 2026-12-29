@@ -52,6 +52,9 @@ function angleVrille(zone, s) {
   return (angle * Math.PI) / 180;
 }
 
+/** Ce qui reste d'une vrille en sortie de zone : 0 pour un tour complet, 180 pour une demi-vrille. */
+const tournee = (zone) => (zone.vrille ?? []).reduce((a, v) => a + v[2], 0) % 360;
+
 export class Reperes {
   /**
    * @param att   fiche de l'attraction ; « devers » : inclinaison maximale en virage, en degrés ;
@@ -72,11 +75,14 @@ export class Reperes {
     const { P, T, U, K } = this;
     for (let i = 0; i <= N; i++) { P[i * 3] = X[i]; P[i * 3 + 1] = Z[i] - sol; P[i * 3 + 2] = Y[i]; }
 
-    for (let k = 0; k < 2; k++) this.adoucir();
-
     // Une rupture coupe la voie : on ne dérive jamais par-dessus.
     this.coupe = new Uint8Array(N + 1); // 1 si l'intervalle i → i+1 contient une rupture
     for (const r of ruptures) this.coupe[Math.min(N - 1, Math.floor(r / pas))] = 1;
+
+    this.replis = this.trouverReplis();
+    for (let k = 0; k < 2; k++) this.adoucir();
+    this.superposer();
+
     const voisin = (i, sens) => {
       const j = (i + sens + N) % N;
       return this.coupe[sens > 0 ? i % N : j] ? i % N : j;
@@ -122,6 +128,37 @@ export class Reperes {
     for (let c = 0; c < 3; c++) P[N * 3 + c] = P[c];
   }
 
+  /**
+   * Au bout d'une rampe, le train revient par la voie qu'il vient de prendre. Renvoie, pour chaque
+   * rampe, le numéro de l'échantillon du sommet et la longueur commune à l'aller et au retour.
+   */
+  trouverReplis() {
+    const { P, trace: { N, pas, ruptures, plateaux } } = this;
+    return ruptures.filter((r) => !plateaux.some((p) => p.s === r)).map((r) => {
+      let n = 0;
+      const x = r / pas;
+      const ecart = (k) => { // écart entre l'aller et le retour, à k pas du sommet
+        const a = [0, 1, 2].map((c) => this.lire(P, (x - k) * pas, [0, 0, 0])[c]);
+        const b = this.lire(P, (x + k) * pas, [0, 0, 0]);
+        return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      };
+      while (x - n - 1 > 0 && x + n + 1 < N && ecart(n + 1) < 0.35) n++;
+      return { s: r, x, n };
+    });
+  }
+
+  /** Une seule voie pour l'aller et le retour : le retour reprend exactement les points de l'aller. */
+  superposer() {
+    const { P, trace: { pas } } = this;
+    for (const { x, n } of this.replis) {
+      for (let i = Math.ceil(x + 0.01); i <= x + n; i++) {
+        const a = this.lire(P, (2 * x - i) * pas, [0, 0, 0]);
+        const k = Math.min(1, (x + n - i) / 10); // raccord en douceur là où les deux voies se séparent
+        for (let c = 0; c < 3; c++) P[i * 3 + c] += (a[c] - P[i * 3 + c]) * k;
+      }
+    }
+  }
+
   /** Calcule le « haut » de la voiture : vertical, penché dans les virages, transporté dans les boucles. */
   incliner(att) {
     const { trace, P, T, U, K, V } = this;
@@ -138,6 +175,9 @@ export class Reperes {
       const t = [T[i * 3], T[i * 3 + 1], T[i * 3 + 2]];
       redresser(u, t); // transport : le haut suit la voie sans tourner autour d'elle
       const z = zones[i];
+      const sortie = i && zones[i - 1];
+      // Une demi-vrille laisse le train à l'envers : la suite du parcours part de là.
+      if (sortie && sortie !== z && tournee(sortie)) tourner(u, t, (tournee(sortie) * Math.PI) / 180);
       if (!z.suivi) {
         // Dévers : la voiture se penche pour que la force ressentie reste sous le siège.
         const a = Math.hypot(Ax[i], Az[i]);
@@ -161,9 +201,10 @@ export class Reperes {
       const h = [U[i * 3], U[i * 3 + 1], U[i * 3 + 2]];
       const avant = [...h];
       tourner(h, t, angleVrille(z, i * pas));
+      const rayon = tournee(z) ? 0 : RAYON_VRILLE; // une demi-vrille se fait sur place
       for (let c = 0; c < 3; c++) {
         U[i * 3 + c] = h[c];
-        P[i * 3 + c] += (avant[c] - h[c]) * RAYON_VRILLE;
+        P[i * 3 + c] += (avant[c] - h[c]) * rayon;
       }
     }
   }

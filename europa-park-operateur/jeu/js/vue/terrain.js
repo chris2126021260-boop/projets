@@ -1,5 +1,24 @@
-// Le terrain du parc, commun au plan et à la vue 3D : quartiers, maisons, arbres, quais.
-import { QUARTIERS, CONTOUR, EMPLACEMENTS, LACS } from '../donnees/parc.js';
+// Le terrain du parc, commun au plan et à la vue 3D : vrais bâtiments, chemins, lacs, arbres, et les quais.
+import { QUARTIERS } from '../donnees/parc.js';
+import * as PLAN from '../donnees/plan-parc.js';
+
+/** Limites de la carte, en mètres. */
+export const MONDE = { x0: -560, x1: 400, y0: -590, y1: 620 };
+
+/** [x, y, x, y, …] → [[x, y], …] */
+const points = (l) => { const p = []; for (let i = 0; i < l.length; i += 2) p.push([l[i], l[i + 1]]); return p; };
+
+export const contour = points(PLAN.CONTOUR);
+export const eaux = PLAN.EAUX.map(points);
+export const places = PLAN.PLACES.map(points);
+export const parkings = PLAN.PARKINGS.map(points);
+export const chemins = PLAN.CHEMINS.map(([large, route, p]) => ({ large, route: !!route, p: points(p) }));
+export const batiments = PLAN.BATIMENTS.map((b) => {
+  const p = points(b.p);
+  return { ...b, p, x: moyenne(p, 0), y: moyenne(p, 1), bas: Math.max(...p.map((q) => q[1])) };
+});
+
+function moyenne(p, c) { return p.reduce((s, q) => s + q[c], 0) / p.length; }
 
 export function hasard(graine) {
   return () => {
@@ -8,150 +27,172 @@ export function hasard(graine) {
   };
 }
 
+// --- Ce qu'il y a à chaque endroit ---------------------------------------------------------------
+
+export const EAU = 1; export const BATI = 2; export const CHEMIN = 4; export const PARKING = 8; export const BOIS = 16;
+export const PARC = 32; export const VOIE = 64; export const QUAI = 128;
+
+const LARGE = MONDE.x1 - MONDE.x0; const PROFOND = MONDE.y1 - MONDE.y0;
+
+/** Une case par mètre carré, remplie une fois pour toutes : savoir ce qu'il y a ici devient immédiat. */
+class Masque {
+  constructor() { this.t = new Uint8Array(LARGE * PROFOND); }
+
+  poser(x, y, bit) {
+    const a = Math.round(x) - MONDE.x0; const b = Math.round(y) - MONDE.y0;
+    if (a >= 0 && b >= 0 && a < LARGE && b < PROFOND) this.t[b * LARGE + a] |= bit;
+  }
+
+  lire(x, y) {
+    const a = Math.round(x) - MONDE.x0; const b = Math.round(y) - MONDE.y0;
+    return a >= 0 && b >= 0 && a < LARGE && b < PROFOND ? this.t[b * LARGE + a] : 0;
+  }
+
+  polygone(p, bit) {
+    const y0 = Math.max(MONDE.y0, Math.floor(Math.min(...p.map((q) => q[1])))); const y1 = Math.min(MONDE.y1, Math.ceil(Math.max(...p.map((q) => q[1]))));
+    for (let y = y0; y <= y1; y++) {
+      const xs = [];
+      p.forEach((a, i) => { const b = p[(i + 1) % p.length]; if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1])); });
+      xs.sort((a, b) => a - b);
+      for (let i = 0; i + 1 < xs.length; i += 2) for (let x = Math.max(MONDE.x0, Math.ceil(xs[i])); x <= Math.min(MONDE.x1, xs[i + 1]); x++) this.poser(x, y, bit);
+    }
+  }
+
+  trait(p, r, bit) {
+    for (let i = 0; i + 1 < p.length; i++) {
+      const [a, b] = [p[i], p[i + 1]]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); const n = Math.ceil(l) || 1;
+      for (let k = 0; k <= n; k++) {
+        const x = a[0] + ((b[0] - a[0]) * k) / n; const y = a[1] + ((b[1] - a[1]) * k) / n;
+        for (let u = -Math.ceil(r); u <= r; u++) for (let v = -Math.ceil(r); v <= r; v++) if (u * u + v * v <= r * r + 0.5) this.poser(x + u, y + v, bit);
+      }
+    }
+  }
+}
+
+const masque = new Masque();
+masque.polygone(contour, PARC);
+for (const p of eaux) masque.polygone(p, EAU);
+for (const p of places) masque.polygone(p, CHEMIN);
+for (const p of parkings) masque.polygone(p, PARKING);
+for (const p of PLAN.BOIS) masque.polygone(points(p), BOIS);
+for (const b of batiments) masque.polygone(b.p, BATI);
+for (const c of chemins) masque.trait(c.p, c.large / 2, CHEMIN);
+
+/** Ce qu'il y a au point (x, y) : une somme de EAU, BATI, CHEMIN, PARKING, BOIS, PARC, VOIE, QUAI. */
+export const ici = (x, y) => masque.lire(x, y);
+
+/** Vrai si l'une de ces choses se trouve à moins de r mètres. */
+export function autour(x, y, r, bits) {
+  if (masque.lire(x, y) & bits) return true;
+  const n = Math.max(6, Math.round(r * 2));
+  for (let k = 1; k <= Math.ceil(r / 2); k++) for (let i = 0; i < n; i++) { const a = (i / n) * 6.283; const d = (r * k) / Math.ceil(r / 2); if (masque.lire(x + Math.cos(a) * d, y + Math.sin(a) * d) & bits) return true; }
+  return false;
+}
+
+// --- Quartiers -----------------------------------------------------------------------------------
+
 /** Le plan est découpé en cellules : chaque point appartient au quartier dont la graine est la plus proche. */
-function decouperQuartiers() {
+export const cellules = (() => {
   const graines = Object.entries(QUARTIERS).flatMap(([id, q]) => q.graines.map(([x, y]) => ({ id, x, y })));
   return graines.map((g) => {
-    let poly = [[-200, -200, null], [1400, -200, null], [1400, 1100, null], [-200, 1100, null]];
+    let poly = [[-900, -900], [900, -900], [900, 1000], [-900, 1000]];
     for (const h of graines) {
       if (h === g) continue;
       const nx = h.x - g.x; const ny = h.y - g.y;
       const m = (nx * (h.x + g.x) + ny * (h.y + g.y)) / 2;
       const cote = (p) => nx * p[0] + ny * p[1] - m;
       const suite = [];
-      poly.forEach((p, i) => { // p[2] : quartier voisin le long du côté qui part de p
+      poly.forEach((p, i) => {
         const q = poly[(i + 1) % poly.length];
         const a = cote(p); const b = cote(q);
         if (a <= 0) suite.push(p);
-        if ((a <= 0) !== (b <= 0)) {
-          const k = a / (a - b);
-          suite.push([p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, a <= 0 ? h.id : p[2]]);
-        }
+        if ((a <= 0) !== (b <= 0)) { const k = a / (a - b); suite.push([p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]); }
       });
       poly = suite;
     }
     return { ...g, poly };
   });
-}
+})();
 
-export const cellules = decouperQuartiers();
-
-/** Quartier d'un point, et distance approximative à l'allée la plus proche. */
 export function quartierEn(x, y) {
-  let d0 = 1e9; let d1 = 1e9; let id = null;
-  for (const c of cellules) {
-    const d = (c.x - x) ** 2 + (c.y - y) ** 2;
-    if (d < d0) { if (id !== c.id) d1 = d0; d0 = d; id = c.id; } else if (d < d1 && c.id !== id) d1 = d;
-  }
-  return [id, Math.sqrt(d1) - Math.sqrt(d0)];
+  let d0 = 1e9; let id = null;
+  for (const c of cellules) { const d = (c.x - x) ** 2 + (c.y - y) ** 2; if (d < d0) { d0 = d; id = c.id; } }
+  return id;
 }
 
-/** Contour du parc arrondi, en une centaine de points. */
-export const contour = CONTOUR.flatMap((p, i) => {
-  const n = CONTOUR.length;
-  const a = CONTOUR[(i - 1 + n) % n]; const b = CONTOUR[(i + 1) % n];
-  const m0 = [(a[0] + p[0]) / 2, (a[1] + p[1]) / 2]; const m1 = [(p[0] + b[0]) / 2, (p[1] + b[1]) / 2];
-  return [0, 0.17, 0.33, 0.5, 0.67, 0.83].map((u) => [0, 1].map((c) => (1 - u) ** 2 * m0[c] + 2 * u * (1 - u) * p[c] + u * u * m1[c]));
-});
+// --- Circuits ------------------------------------------------------------------------------------
 
-export function dansParc(x, y) {
-  let dedans = false;
-  for (let i = 0, j = contour.length - 1; i < contour.length; j = i++) {
-    const [xi, yi] = contour[i]; const [xj, yj] = contour[j];
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) dedans = !dedans;
-  }
-  return dedans;
-}
-
-export const dansLac = (x, y, r = 0) => LACS.some(([a, b, rx, ry]) => ((x - a) / (rx + r)) ** 2 + ((y - b) / (ry + r)) ** 2 < 1);
-
-/** Parkings, au nord, le long de Silver Star : [x, y, largeur, profondeur]. */
-export const PARKINGS = [[40, -52, 250, 40], [305, -60, 300, 42]];
-
-/**
- * Pose un circuit sur le plan : passage des coordonnées du circuit (mètres) à celles du plan, et
- * retour. Le quai y est aussi implanté : côté d'embarquement, entrée des visiteurs.
- */
+/** Un circuit et son quai. Les tracés sont déjà dans le repère du plan, à l'échelle un. */
 export function implanter(att, trace) {
-  const e = EMPLACEMENTS[att.id];
-  const b = trace.boite;
-  const k = { att, trace, ...e, ech: e.echelle, cos: Math.cos(e.rotation), sin: Math.sin(e.rotation), cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2 };
-  k.versPlan = (x, y) => {
-    const dx = (x - k.cx) * k.ech; const dy = (y - k.cy) * k.ech;
-    return [k.x + dx * k.cos - dy * k.sin, k.y + dx * k.sin + dy * k.cos];
-  };
-  k.versCircuit = (px, py) => {
-    const dx = (px - k.x) / k.ech; const dy = (py - k.y) / k.ech;
-    return [k.cx + dx * k.cos + dy * k.sin, k.cy - dx * k.sin + dy * k.cos];
-  };
-  k.quai = implanterQuai(trace, e.cote);
+  const k = { att, trace, quai: implanterQuai(trace, att.coteQuai) };
+  for (let i = 0; i < trace.N; i += 2) for (const [a, b] of [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) masque.poser(trace.X[i] + a, trace.Y[i] + b, VOIE);
+  const q = k.quai;
+  for (let u = -q.longueur / 2 - 5; u <= q.longueur / 2 + 5; u++) for (let v = -9; v <= 12; v++) masque.poser(q.centre[0] + q.dir[0] * u + q.vers[0] * v, q.centre[1] + q.dir[1] * u + q.vers[1] * v, QUAI);
+  for (let u = -6; u <= 6; u++) for (let v = 10; v <= q.allee; v++) masque.poser(q.centre[0] + q.dir[0] * u + q.vers[0] * v, q.centre[1] + q.dir[1] * u + q.vers[1] * v, QUAI);
   return k;
 }
 
-/** Choisit le côté du quai où aucune autre partie du circuit ne passe. */
-function implanterQuai(trace, impose) {
+/** Le quai : côté d'embarquement (« coteQuai » dans la fiche : 1 à droite du train, -1 à gauche). */
+function implanterQuai(trace, cote = 1) {
   const z = trace.zones.find((x) => x.t === 'gare');
   const { X, Y, Z, pas, N } = trace;
   const i0 = Math.round(z.s0 / pas) % N; const i1 = Math.min(N, Math.round(z.s1 / pas));
   const l = Math.hypot(X[i1] - X[i0], Y[i1] - Y[i0]);
   const t = [(X[i1] - X[i0]) / l, (Y[i1] - Y[i0]) / l];
   const c = [(X[i0] + X[i1]) / 2, (Y[i0] + Y[i1]) / 2];
-  const d = [-t[1], t[0]]; // droite du train
-  const gene = { 1: 0, '-1': 0 };
-  for (let i = 0; i < N; i += 2) {
-    const dx = X[i] - c[0]; const dy = Y[i] - c[1];
-    const u = dx * t[0] + dy * t[1]; const v = dx * d[0] + dy * d[1];
-    const cote = Math.sign(v);
-    const a = Math.abs(v);
-    if (!cote || Math.abs(u) > l / 2 + 4 || a < 1.5 || a > 34) continue;
-    gene[cote] += a < 11 ? 10 : Z[i] < Z[i0] + 7 ? 1 : 0.1;
-  }
-  const cote = impose ?? (gene[1] <= gene[-1] ? 1 : -1);
-  const vers = [d[0] * cote, d[1] * cote];
-  return { s0: z.s0, s1: z.s1, longueur: l, centre: c, dir: t, cote, vers, z: Z[i0], gene: gene[cote], entree: [c[0] + vers[0] * 30, c[1] + vers[1] * 30] };
+  const vers = [-t[1] * cote, t[0] * cote];
+  return { s0: z.s0, s1: z.s1, longueur: l, centre: c, dir: t, cote, vers, z: Z[i0], allee: 20 };
 }
 
-/** Maisons et arbres, jamais sur un circuit, un quai, une allée ou un lac. */
-export function semerDecor(circuits) {
-  const h = hasard(7);
-  const sols = circuits.flatMap((k) => {
-    const pts = [];
-    for (let i = 0; i <= k.trace.N; i += 12) pts.push(k.versPlan(k.trace.X[i], k.trace.Y[i]));
-    return pts;
-  });
-  const presCircuit = (x, y, r) => sols.some((p) => Math.abs(p[0] - x) < r && Math.abs(p[1] - y) < r);
-  const presQuai = (x, y, r) => circuits.some((k) => { // le quai et le chemin qui y mène
-    const q = k.quai;
-    const [cx, cy] = k.versCircuit(x, y);
-    const dx = cx - q.centre[0]; const dy = cy - q.centre[1];
-    const u = Math.abs(dx * q.dir[0] + dy * q.dir[1]); const v = dx * q.vers[0] + dy * q.vers[1];
-    return (u < q.longueur / 2 + 9 + r && v > -12 - r && v < 15 + r) || (u < 7 + r && v > 0 && v < 44 + r);
-  });
-  const occupe = [];
-  const libre = (x, y, r) => occupe.every((o) => Math.abs(o[0] - x) > r + o[2] || Math.abs(o[1] - y) > (r + o[2]) * 0.8);
-  const lisiere = (x, y) => { // dense autour du parc, puis des champs
-    const d = Math.min(...CONTOUR.map((p) => Math.hypot(p[0] - x, p[1] - y)));
-    return d < 120 ? 0.75 : Math.sin(x / 90) * Math.sin(y / 70) > 0.35 ? 0.7 : 0.02;
-  };
+// --- Arbres --------------------------------------------------------------------------------------
 
-  const objets = [];
-  for (let i = 0; i < 2600 && objets.length < 260; i++) {
-    const x = h() * 1200; const y = h() * 860;
-    const [id, marge] = quartierEn(x, y);
-    const q = QUARTIERS[id];
-    if (!dansParc(x, y) || marge < 26 || q.boisee || presCircuit(x, y, 17) || dansLac(x, y, 10) || presQuai(x, y, 8) || !libre(x, y, 11)) continue;
-    occupe.push([x, y, 10]);
-    objets.push({ t: 'maison', x, y, l: 12 + h() * 9, h: 6 + h() * 5, toit: q.toit, quartier: id });
+/** Les arbres relevés sur le plan, plus ceux des bois et des jardins, semés là où il n'y a rien d'autre. */
+export function semerDecor() {
+  const h = hasard(7);
+  const arbres = [];
+  const pris = new Map(); // un arbre par case de 4 m
+  const poser = (x, y, r, sauf) => {
+    if (ici(x, y) & sauf || autour(x, y, r * 0.75, VOIE | QUAI | BATI)) return;
+    const c = `${Math.round(x / 4)},${Math.round(y / 4)}`;
+    if (pris.has(c)) return;
+    pris.set(c, 1);
+    arbres.push({ x, y, r, ton: Math.floor(h() * 4), quartier: quartierEn(x, y) });
+  };
+  for (const [x, y] of points(PLAN.ARBRES)) poser(x, y, ici(x, y) & PARKING ? 2.6 + h() : 3.4 + h() * 1.8, EAU);
+  for (let i = 0; i < 26000; i++) {
+    const x = MONDE.x0 + h() * LARGE; const y = MONDE.y0 + h() * PROFOND;
+    const c = ici(x, y);
+    const densite = c & BOIS ? 0.75 : c & PARC ? 0.2 : Math.sin(x / 60) * Math.sin(y / 48) > 0.55 ? 0.35 : 0.012;
+    if (h() < densite) poser(x, y, 3 + h() * 2.4, EAU | CHEMIN | PARKING | BATI);
   }
-  for (let i = 0; i < 9000; i++) {
-    const x = -80 + h() * 1360; const y = -420 + h() * 1700;
-    const interieur = dansParc(x, y);
-    const [id, marge] = quartierEn(x, y);
-    const densite = interieur ? (QUARTIERS[id].boisee ? 1 : 0.26) : lisiere(x, y);
-    if (h() > densite || (interieur && marge < 13) || presCircuit(x, y, interieur ? 7 : 12) || dansLac(x, y, 4)) continue;
-    if (!libre(x, y, 2) || presQuai(x, y, 3)) continue;
-    if (!interieur && y < 30 && y > -72 && x > 20 && x < 640) continue; // parkings
-    objets.push({ t: 'arbre', x, y, r: 3.2 + h() * 3, ton: Math.floor(h() * 4), quartier: id });
+  return arbres.sort((a, b) => a.y - b.y);
+}
+
+// --- Parkings ------------------------------------------------------------------------------------
+
+export const TEINTES_VOITURE = ['#d9dcde', '#3c4146', '#8d1f26', '#27496d', '#a9b0b4', '#1c1f22', '#5f7f5a', '#e8e4d8'];
+
+let voitures = null;
+/** Voitures garées de part et d'autre des allées goudronnées des parkings ; a : direction de la voiture. */
+export function stationnement() {
+  if (voitures) return voitures;
+  const h = hasard(3);
+  voitures = [];
+  for (const v of chemins) {
+    if (!v.route || v.large > 5) continue;
+    for (let i = 0; i + 1 < v.p.length; i++) {
+      const [a, b] = [v.p[i], v.p[i + 1]]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+      for (let u = 4; u < l - 4; u += 2.7) {
+        for (const s of [-1, 1]) {
+          const ton = Math.floor(h() * 8);
+          if (h() > 0.66) continue;
+          const x = a[0] + t[0] * u - t[1] * 5.4 * s; const y = a[1] + t[1] * u + t[0] * 5.4 * s;
+          if (!(ici(x, y) & PARKING) || autour(x, y, 1.6, CHEMIN | EAU | BATI)) continue;
+          voitures.push({ x, y, a: Math.atan2(t[0] * s, -t[1] * s), ton });
+        }
+      }
+    }
   }
-  return objets.sort((a, b) => a.y - b.y);
+  return voitures;
 }

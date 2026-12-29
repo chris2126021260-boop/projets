@@ -61,6 +61,11 @@ export class Automate {
     if (attraction.trains >= this.n) {
       throw new Error(`${attraction.nom} : ${attraction.trains} trains pour ${this.n} blocs, il faut au moins un bloc libre`);
     }
+    // Plateaux tournants : « tour » va de 0 (face à la voie d'arrivée) à 1 (face à la voie de départ).
+    // « fin » : point à partir duquel plus aucun train ne repassera sur le plateau.
+    this.plateaux = trace.plateaux.map((p) => ({
+      ...p, tour: 0, fin: p.degage, bloc: this.blocs.findIndex((b) => p.s > b.s0 && p.s < b.s1),
+    }));
     // Ouverture du matin : un train à quai, les autres garés un par bloc derrière lui.
     this.trains = [];
     for (let i = 0; i < attraction.trains; i++) {
@@ -112,10 +117,20 @@ export class Automate {
   /** Vrai si aucun train n'occupe ni n'a réservé le bloc i. */
   libre(i) {
     if (i === this.defaut || i === this.imprevus.blocInterdit) return false;
+    // Un plateau n'accepte un train que dégagé et revenu face à la voie d'arrivée.
+    if (this.plateaux.some((p) => p.bloc === i && (p.tour > 0 || this.surPlateau(p)))) return false;
     for (const t of this.trains) {
       for (let k = this.queue(t); k <= t.kMax; k++) if (this.indice(k) === i) return false;
     }
     return true;
+  }
+
+  /** Vrai si un train est sur le plateau, ou doit encore repasser dessus en revenant de la rampe. */
+  surPlateau(p) {
+    return this.trains.some((t) => {
+      const s = ((t.s % this.trace.L) + this.trace.L) % this.trace.L;
+      return s > p.s - 0.1 && s < p.fin + this.lt / 2 + 0.5;
+    });
   }
 
   /** 'libre' (vert), 'occupe' (rouge), 'attente' (orange) ou 'defaut'. */
@@ -211,6 +226,9 @@ export class Automate {
     this.imprevus.pas();
     for (const t of this.trains) this.autoriser(t, dt);
     for (const t of this.trains) this.deplacer(t, dt);
+    for (const p of this.plateaux) { // le plateau revient à vide chercher le train suivant
+      if (p.tour > 0 && this.marche && !this.surPlateau(p)) p.tour = Math.max(0, p.tour - dt / (p.zone.duree ?? 6));
+    }
     this.quai.pas(dt);
     this.controler();
   }
@@ -350,6 +368,7 @@ export class Automate {
     if (this.marche) {
       if (t.pivot === 0) this.signaler('plateau', { train: t });
       t.pivot = Math.min(1, t.pivot + dt / (zone.duree ?? 6));
+      this.plateaux.find((p) => p.zone.s0 === zone.s0).tour = t.pivot;
     }
     if (t.pivot < 1) return centre;
     t.s = centre + 0.06;

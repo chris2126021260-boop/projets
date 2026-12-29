@@ -46,17 +46,23 @@ Ils se coupent dans les Réglages.
 
 Les sources publiques donnent plus de véhicules pour Arthur (7 à 9) et Poseidon (20). Blue Fire tourne avec 4 trains et 1 en réserve.
 
-Les tracés sont des schémas à la bonne longueur, pas des relevés. Les décors 3D sont inventés.
+### Ce qui est réel, ce qui est reconstitué
+- **Réel** : le plan du parc (bâtiments, chemins, lacs), l'emprise des circuits au sol, les nombres de trains, les hauteurs, les vitesses, l'ordre des figures.
+- **Reconstitué** d'après des photos et des vidéos filmées à bord : le détail des hauteurs, les façades, les scènes, les trains. Le parcours intérieur d'Eurosat et de Pirates en Batavia n'est cartographié nulle part ; celui de Voltron ne l'est que grossièrement.
+
+Un contrôle automatique construit les dix mondes 3D et refuse le moindre poteau, rail ou décor dans le passage d'un train.
 
 ## Modifier
 - `jeu/js/donnees/attractions.js` : trains, blocs, vitesses, tracés. Tout est expliqué en tête du fichier.
-- `jeu/js/donnees/parc.js` : quartiers et plan.
+- `jeu/js/donnees/plan-parc.js` : plan réel du parc.
+- `jeu/js/donnees/parc.js` : quartiers.
+- `jeu/js/vue/trois/decors/` : le décor de chaque attraction, un fichier par attraction.
 - `jeu/js/moteur/` : simulation, sans aucun affichage.
 - `jeu/js/vue/` : écrans ; `jeu/js/vue/trois/` : la 3D.
 
 ```
 npm run jouer      # http://localhost:8000
-npm test           # règles de blocs, urgence, imprévus, exploitation
+npm test           # règles de blocs, urgence, imprévus, passage des trains
 npm run verifier   # contrôle des données après une modification
 ```
 
@@ -65,8 +71,9 @@ Le projet est dans `android/`. GitHub Actions lance les tests et compile un APK 
 onglet **Actions** > dernier lancement > **operateur-apk**. Android 8 ou plus récent.
 
 ## Crédits
-Jeu de fan, sans lien avec Europa-Park ni Mack Rides. Aucun logo, son ou plan officiel. Les noms appartiennent à leurs propriétaires.
+Jeu de fan, sans lien avec Europa-Park ni Mack Rides. Aucun logo, son ou plan officiel n'est repris. Les noms appartiennent à leurs propriétaires.
 
+- Plan et tracés au sol : © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright), via [Overture Maps](https://overturemaps.org). Les données qui en sont tirées (`plan-parc.js` et les tracés d'`attractions.js`) sont sous licence [ODbL](https://opendatacommons.org/licenses/odbl/1-0/)
 - 3D : [three.js](https://threejs.org), licence MIT (`jeu/lib/LICENCE-three.txt`)
 - Polices : licence OFL (`jeu/polices/OFL.txt`)
 - Chiffres : Mack Rides, europapark.de, Wikipédia, RCDB, coaster.cloud

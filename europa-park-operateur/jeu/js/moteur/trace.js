@@ -52,9 +52,10 @@ function plan(p0, p1, p2, p3, u) {
 
 const miroir = (centre, p) => [2 * centre[0] - p[0], 2 * centre[1] - p[1], 2 * centre[2] - p[2]];
 
-/** Échantillonne le circuit pour une échelle horizontale donnée. */
+/** Échantillonne le circuit pour une échelle horizontale donnée ; le quai, lui, ne bouge pas. */
 function echantillonner(points, echelle) {
-  const P = points.map((p) => [p[0] * echelle, p[1] * echelle, p[2], p[3]]);
+  const [ox, oy] = points[0];
+  const P = points.map((p) => [ox + (p[0] - ox) * echelle, oy + (p[1] - oy) * echelle, p[2], p[3]]);
   const n = P.length;
   const corde = P.map((p, i) => Math.max(1e-3, distance(p, P[(i + 1) % n])));
   const m = pentes(P, corde);
@@ -120,9 +121,21 @@ export function construireTrace(attraction) {
   const ruptures = points.flatMap((p, i) => (p[3] === 'X' ? [sPoint(i)] : []));
 
   const trace = {
-    L, N, pas, X, Y, Z, ruptures, echelle: bas,
+    L, N, pas, X, Y, Z, ruptures, echelle: bas, origine: points[0],
     zones: zones.map(({ pts, i0, i1, ...z }) => ({ ...z, s0: sPoint(i0), s1: sPoint(i1) })),
   };
+  // Les plateaux tournants : leur centre, et le rayon de la voie qui tourne avec le train.
+  trace.plateaux = trace.zones.filter((z) => z.t === 'plateau').map((z) => {
+    const s = ruptures.find((r) => r > z.s0 && r < z.s1);
+    const [x, y, h] = position(trace, s);
+    const rayon = z.rayon ?? 7;
+    let degage = s + rayon; // dernier passage sur le plateau : le train peut y revenir après une rampe
+    for (let q = s; q < Math.min(L, s + 250); q += pas) {
+      const k = Math.round(q / pas);
+      if (Math.hypot(X[k] - x, Y[k] - y) < rayon + 0.5 && Math.abs(Z[k] - h) < 2) degage = q;
+    }
+    return { zone: z, s, x, y, h, rayon, degage };
+  });
   trace.blocs = decouperBlocs(trace);
   trace.boite = boite(trace);
   return trace;

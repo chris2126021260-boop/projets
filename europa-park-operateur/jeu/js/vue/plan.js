@@ -1,19 +1,18 @@
 // Plan du parc : on déplace au doigt, on pince pour zoomer, on touche une attraction pour la choisir.
 // Les circuits y sont à l'échelle, et leurs trains roulent vraiment.
 import { ATTRACTIONS } from '../donnees/attractions.js';
-import { QUARTIERS, LACS } from '../donnees/parc.js';
+import { QUARTIERS } from '../donnees/parc.js';
 import { positionVoiture } from '../moteur/trace.js';
 import { cadrer } from './synoptique.js';
-import { cellules, contour, implanter, semerDecor, PARKINGS } from './terrain.js';
+import { MONDE, cellules, contour, eaux, places, parkings, chemins, batiments, implanter, semerDecor, stationnement, TEINTES_VOITURE } from './terrain.js';
 
 const PROFONDEUR = 0.74; // écrasement vertical de la vue plongeante
 const HAUTEUR = 0.85;
-const MONDE = { x0: -60, x1: 1260, y0: -70, y1: 900 };
-const ZOOM_MAX = 3.2;
+const ZOOM_MAX = 4;
 
 const C = {
-  champ: '#b9cf97', champ2: '#aec68b', parking: '#c9c8bf', parc: '#cfe0ae', allee: '#f2e8d3', bord: '#e0d2b4',
-  eau: '#8cc6da', rive: '#e7dcc0', arbre: ['#6f9c58', '#7fab62', '#5f8c4f', '#8bb06b'], mur: '#f6efe0', murOmbre: '#dfd5c0',
+  champ: '#b9cf97', champ2: '#aec68b', parking: '#bfc0ba', parc: '#cfe0ae', allee: '#f2e8d3', bord: '#e0d2b4', route: '#d3d2ca', routeBord: '#bdbcb2',
+  eau: '#8cc6da', rive: '#e7dcc0', arbre: ['#6f9c58', '#7fab62', '#5f8c4f', '#8bb06b'], mur: '#f6efe0', murOmbre: '#dfd5c0', plat: '#c8cbc7', halle: '#b4b9b8',
 };
 
 export class Plan {
@@ -22,14 +21,14 @@ export class Plan {
     this.canvas = canvas;
     this.parc = parc;
     this.choisir = choisir;
-    this.cam = { x: 600, y: 330, zoom: 0 };
+    this.cam = { x: -20, y: 20, zoom: 0 };
     this.but = null;
     this.choix = null;
     this.margeBas = 0; // place prise par le volet : en bas (hauteur) ou à droite (largeur)
     this.margeDroite = 0;
     this.cache = { canvas: document.createElement('canvas'), zoom: 0 };
     this.circuits = ATTRACTIONS.map((a) => this.preparerCircuit(a));
-    this.objets = semerDecor(this.circuits);
+    this.objets = semerDecor();
     this.contour = new Path2D();
     contour.forEach(([x, y], i) => (i ? this.contour.lineTo(x, y * PROFONDEUR) : this.contour.moveTo(x, y * PROFONDEUR)));
     this.contour.closePath();
@@ -38,20 +37,18 @@ export class Plan {
 
   // --- Préparation ----------------------------------------------------------------------------
 
-  /** Coordonnées du plan (avant caméra) d'un point du circuit. */
-  projeter(k, p, sortie) {
-    const x = (p[0] - k.cx) * k.ech; const y = (p[1] - k.cy) * k.ech;
-    sortie[0] = k.x + x * k.cos - y * k.sin;
-    const yy = k.y + x * k.sin + y * k.cos;
-    sortie[1] = yy * PROFONDEUR - p[2] * k.ech * HAUTEUR;
-    sortie[2] = yy * PROFONDEUR;
+  /** Coordonnées du plan (avant caméra) d'un point du circuit ; la troisième est son pied au sol. */
+  projeter(p, sortie) {
+    sortie[0] = p[0];
+    sortie[1] = p[1] * PROFONDEUR - p[2] * HAUTEUR;
+    sortie[2] = p[1] * PROFONDEUR;
     return sortie;
   }
 
   preparerCircuit(att) {
     const { trace } = this.parc.get(att.id);
     const k = { ...implanter(att, trace), pts: [] };
-    for (let i = 0; i <= trace.N; i += 4) k.pts.push(this.projeter(k, [trace.X[i], trace.Y[i], trace.Z[i]], [0, 0, 0]));
+    for (let i = 0; i <= trace.N; i += 4) k.pts.push(this.projeter([trace.X[i], trace.Y[i], trace.Z[i]], [0, 0, 0]));
     k.pts.push(k.pts[0]);
     k.haut = Math.min(...k.pts.map((p) => p[1]));
     k.bas = Math.max(...k.pts.map((p) => p[2]));
@@ -158,7 +155,7 @@ export class Plan {
       this.l = l; this.h = h;
       // En hauteur, on laisse voir la campagne autour du parc plutôt que de n'en montrer qu'un quart.
       this.zoomMin = Math.max(l / (MONDE.x1 - MONDE.x0), h / ((MONDE.y1 - MONDE.y0) * PROFONDEUR) / (h > l ? 1.5 : 1));
-      if (!this.cam.zoom) this.cam.zoom = this.zoomMin * 1.02;
+      if (!this.cam.zoom) this.cam.zoom = Math.max(this.zoomMin * 1.02, l / 640); // au premier affichage : le cœur du parc
       this.cam.zoom = Math.max(this.zoomMin, this.cam.zoom);
       this.borner();
       this.cache.zoom = 0;
@@ -203,85 +200,106 @@ export class Plan {
 
   peindre(c, zoom, vue) {
     const P = PROFONDEUR;
+    const visible = (p, marge = 10) => p.some((q) => q[0] > vue.x0 - marge && q[0] < vue.x1 + marge && q[1] * P > vue.y0 - marge && q[1] * P < vue.y1 + marge) || p.length > 40;
+    const tracer = (p, fermer = true) => { p.forEach((q, i) => (i ? c.lineTo(q[0], q[1] * P) : c.moveTo(q[0], q[1] * P))); if (fermer) c.closePath(); };
+    const remplir = (p, couleur) => { c.beginPath(); tracer(p); c.fillStyle = couleur; c.fill(); };
     c.fillStyle = C.champ;
     c.fillRect(vue.x0, vue.y0, vue.x1 - vue.x0, vue.y1 - vue.y0);
     c.fillStyle = C.champ2;
-    for (let i = 0; i < 9; i++) c.fillRect(-300 + i * 190, -900, 95, 2600);
-    c.fillStyle = C.parking; // parkings, au nord, le long de Silver Star
-    for (const [x, y, w, h] of PARKINGS) {
-      c.beginPath(); c.roundRect(x, y * P, w, h * P, 5); c.fill();
-      c.fillStyle = '#e8e6dc';
-      for (let i = 8; i < w - 6; i += 7) for (const j of [6, 20, 32]) if ((i * 7 + j) % 5) c.fillRect(x + i, (y + j) * P, 4.4, 4);
-      c.fillStyle = C.parking;
-    }
+    for (let i = 0; i < 10; i++) c.fillRect(-900 + i * 190, -900, 95, 2600);
 
-    c.save();
-    c.lineJoin = 'round';
-    c.strokeStyle = C.bord; c.lineWidth = 9; c.stroke(this.contour);
+    c.save(); // le parc, teinté par quartier
+    c.lineJoin = 'round'; c.lineCap = 'round';
     c.clip(this.contour);
     c.fillStyle = C.parc;
-    c.fillRect(-100, -100, 1500, 1200);
-    for (const q of cellules) {
-      c.beginPath();
-      q.poly.forEach((p, i) => (i ? c.lineTo(p[0], p[1] * P) : c.moveTo(p[0], p[1] * P)));
-      c.closePath();
-      c.globalAlpha = 0.2; c.fillStyle = QUARTIERS[q.id].couleur; c.fill(); c.globalAlpha = 1;
-    }
-    c.lineCap = 'round';
-    for (const [style, large] of [[C.bord, 17], [C.allee, 13]]) { // allées entre quartiers
-      c.strokeStyle = style; c.lineWidth = large;
-      c.beginPath();
-      for (const q of cellules) {
-        q.poly.forEach((p, i) => {
-          if (!p[2] || p[2] === q.id) return;
-          const s = q.poly[(i + 1) % q.poly.length];
-          c.moveTo(p[0], p[1] * P); c.lineTo(s[0], s[1] * P);
-        });
-      }
-      c.stroke();
-    }
-    for (const [x, y, rx, ry] of LACS) {
-      c.beginPath(); c.ellipse(x, y * P, rx + 3, (ry + 4) * P, 0.08, 0, 7); c.fillStyle = C.rive; c.fill();
-      c.beginPath(); c.ellipse(x, y * P, rx, ry * P, 0.08, 0, 7); c.fillStyle = C.eau; c.fill();
-    }
+    c.fillRect(MONDE.x0, MONDE.y0, MONDE.x1 - MONDE.x0, 1400);
+    c.globalAlpha = 0.2;
+    for (const q of cellules) remplir(q.poly, QUARTIERS[q.id].couleur);
+    c.globalAlpha = 1;
     c.restore();
     c.strokeStyle = '#8fa870'; c.lineWidth = 2; c.stroke(this.contour);
 
-    for (const o of this.objets) {
+    for (const p of parkings) remplir(p, C.parking);
+    this.peindreVoitures(c, vue);
+    for (const p of eaux) {
+      if (!visible(p)) continue;
+      c.beginPath(); tracer(p); c.strokeStyle = C.rive; c.lineWidth = 3; c.stroke(); c.fillStyle = C.eau; c.fill();
+    }
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    for (const [route, bord, fond] of [[true, C.routeBord, C.route], [false, C.bord, C.allee]]) {
+      for (const passe of [0, 1]) {
+        c.strokeStyle = passe ? fond : bord;
+        for (const v of chemins) {
+          if (v.route !== route || !visible(v.p)) continue;
+          c.lineWidth = v.large + (passe ? 0 : 1.6);
+          c.beginPath(); tracer(v.p, false); c.stroke();
+        }
+      }
+      if (!route) for (const p of places) if (visible(p)) remplir(p, C.allee);
+    }
+
+    const file = [...this.objets.map((o) => ({ y: o.y, arbre: o })), ...batiments.map((b) => ({ y: b.bas, b }))].sort((a, b) => a.y - b.y);
+    for (const { arbre: o, b } of file) {
+      if (b) { if (visible(b.p, 24)) this.peindreBatiment(c, b); continue; }
       const y = o.y * P;
       if (o.x < vue.x0 - 20 || o.x > vue.x1 + 20 || y < vue.y0 - 20 || y > vue.y1 + 20) continue;
-      if (o.t === 'arbre') {
-        c.fillStyle = '#4b6b3a40';
-        c.beginPath(); c.ellipse(o.x + 1.5, y + 1, o.r, o.r * 0.5, 0, 0, 7); c.fill();
-        c.fillStyle = C.arbre[o.ton];
-        c.beginPath(); c.arc(o.x, y - o.r * 0.9, o.r, 0, 7); c.fill();
-      } else this.peindreMaison(c, o, y);
+      c.fillStyle = '#4b6b3a40';
+      c.beginPath(); c.ellipse(o.x + 1.5, y + 1, o.r, o.r * 0.5, 0, 0, 7); c.fill();
+      c.fillStyle = C.arbre[o.ton];
+      c.beginPath(); c.arc(o.x, y - o.r * 0.9, o.r, 0, 7); c.fill();
     }
     for (const k of this.circuits) this.peindreCircuit(c, k, zoom);
     this.nommerQuartiers(c, zoom);
   }
 
-  peindreMaison(c, o, y) {
-    const { x, l, h } = o;
-    c.fillStyle = '#4b5b3a33'; c.fillRect(x - l / 2 + 2, y - 1, l + 3, 4);
-    c.fillStyle = C.mur; c.fillRect(x - l / 2, y - h, l, h);
-    c.fillStyle = C.murOmbre; c.fillRect(x - l / 2, y - 2, l, 2);
-    c.fillStyle = o.toit;
-    c.beginPath();
-    c.moveTo(x - l / 2 - 1.5, y - h + 0.5); c.lineTo(x - l / 2 + 2.5, y - h - 6); c.lineTo(x + l / 2 - 2.5, y - h - 6); c.lineTo(x + l / 2 + 1.5, y - h + 0.5);
-    c.fill();
+  /** Les voitures du parking, en petits rectangles. */
+  peindreVoitures(c, vue) {
+    for (const { x, y, a, ton } of stationnement()) {
+      if (x < vue.x0 || x > vue.x1 || y * PROFONDEUR < vue.y0 || y * PROFONDEUR > vue.y1) continue;
+      c.fillStyle = TEINTES_VOITURE[ton];
+      const [l, p] = Math.abs(Math.cos(a)) > 0.7 ? [4, 1.7] : [1.8, 3.8];
+      c.fillRect(x - l / 2, y * PROFONDEUR - p / 2, l, p * PROFONDEUR);
+    }
+  }
+
+  /** Un bâtiment en volume : les murs tournés vers nous, puis le toit. */
+  peindreBatiment(c, b) {
+    const P = PROFONDEUR; const { p } = b; const dy = b.h * HAUTEUR;
+    const n = p.length; const nom = b.nom ?? '';
+    const verre = nom === 'blue fire Dome';
+    const petit = b.t === 'pignon';
+    const mur = verre ? '#7fb0cc' : petit || b.q === undefined ? C.mur : C.halle;
+    const toit = verre ? '#5b95bd' : petit ? (QUARTIERS[b.q]?.toit ?? '#a5653f') : b.t === 'auvent' ? '#e8eef0' : b.t === 'rond' ? (QUARTIERS[b.q]?.toit ?? C.plat) : C.plat;
+    c.fillStyle = '#4b5b3a2e'; c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(q[0] + 2, q[1] * P + 1.5) : c.moveTo(q[0] + 2, q[1] * P + 1.5))); c.fill();
+    if (b.t !== 'auvent') {
+      for (let i = 0; i < n; i++) {
+        const a = p[i]; const d = p[(i + 1) % n];
+        if (d[0] >= a[0]) continue; // mur tourné vers le nord : caché
+        c.fillStyle = Math.abs(d[1] - a[1]) > Math.abs(d[0] - a[0]) ? C.murOmbre : mur;
+        c.beginPath(); c.moveTo(a[0], a[1] * P); c.lineTo(d[0], d[1] * P); c.lineTo(d[0], d[1] * P - dy); c.lineTo(a[0], a[1] * P - dy); c.fill();
+      }
+    }
+    const haut = (q, z = 0) => [q[0], q[1] * P - dy - z * HAUTEUR];
+    const face = (couleur, ...q) => { c.fillStyle = couleur; c.beginPath(); q.forEach((r, i) => (i ? c.lineTo(...r) : c.moveTo(...r))); c.closePath(); c.fill(); };
+    if (petit) { // deux pans, faîte parallèle au grand côté
+      const f = Math.min(4, Math.hypot(p[1][0] - p[2][0], p[1][1] - p[2][1]) * 0.32);
+      const m0 = haut([(p[0][0] + p[3][0]) / 2, (p[0][1] + p[3][1]) / 2], f); const m1 = haut([(p[1][0] + p[2][0]) / 2, (p[1][1] + p[2][1]) / 2], f);
+      face(toit, haut(p[0]), haut(p[1]), m1, m0);
+      face(toit, haut(p[3]), haut(p[2]), m1, m0);
+      c.fillStyle = '#00000018'; const s = p[0][1] + p[1][1] < p[2][1] + p[3][1]; c.beginPath(); (s ? [haut(p[0]), haut(p[1]), m1, m0] : [haut(p[3]), haut(p[2]), m1, m0]).forEach((r, i) => (i ? c.lineTo(...r) : c.moveTo(...r))); c.fill();
+      return;
+    }
+    face(toit, ...p.map((q) => haut(q)));
+    c.strokeStyle = '#00000020'; c.lineWidth = 0.6; c.stroke();
+    if (b.t === 'rond') { const o = haut([b.x, b.y], Math.min(7, b.h * 0.5)); p.forEach((q, i) => { const d = p[(i + 1) % n]; face(d[0] < q[0] ? toit : '#00000014', haut(q), haut(d), o); }); }
   }
 
   peindreCircuit(c, k, zoom) {
     const { pts, att } = k;
-    const trait = Math.max(1.5, 2.2 / Math.sqrt(zoom));
+    const trait = Math.max(1.3, 2.2 / Math.sqrt(zoom));
     const chemin = (j) => { c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[j]) : c.moveTo(p[0], p[j]))); };
     c.lineJoin = 'round'; c.lineCap = 'round';
-    if (k.halle) { // le bâtiment des Pirates, toit ouvert sur le canal
-      c.fillStyle = '#8f4a34'; c.beginPath(); c.roundRect(k.gauche - 9, k.haut - 12, k.droite - k.gauche + 18, k.bas - k.haut + 26, 4); c.fill();
-      c.fillStyle = '#5e463b'; c.beginPath(); c.roundRect(k.gauche - 5, k.haut - 8, k.droite - k.gauche + 10, k.bas - k.haut + 16, 3); c.fill();
-    }
-    chemin(2); c.strokeStyle = '#3d4a3038'; c.lineWidth = 3; c.stroke(); // ombre
+    chemin(2); c.strokeStyle = '#3d4a3030'; c.lineWidth = 2.6; c.stroke(); // ombre
     for (const z of k.trace.zones) { // canaux
       if (z.t !== 'eau') continue;
       c.beginPath();
@@ -290,40 +308,39 @@ export class Plan {
         if (s === z.s0) c.moveTo(p[0], p[2]); else c.lineTo(p[0], p[2]);
         if (s >= z.s1) break;
       }
-      c.strokeStyle = C.rive; c.lineWidth = 11; c.stroke();
-      c.strokeStyle = C.eau; c.lineWidth = 8; c.stroke();
+      c.strokeStyle = C.eau; c.lineWidth = 5; c.stroke();
     }
-    c.strokeStyle = att.id === 'wodan' ? '#b08a5a' : '#8d968a'; // poteaux
-    c.lineWidth = att.id === 'wodan' ? 0.9 : 0.8;
+    const bois = att.id === 'wodan';
+    c.strokeStyle = bois ? '#b0a08a' : '#8d968a'; // poteaux
+    c.lineWidth = bois ? 0.7 : 0.6;
     c.beginPath();
-    const pas = att.id === 'wodan' ? 2 : 6;
+    const pas = bois ? 2 : 5;
     for (let i = 0; i < pts.length; i += pas) {
       if (pts[i][2] - pts[i][1] < 3) continue;
       c.moveTo(pts[i][0], pts[i][1]); c.lineTo(pts[i][0], pts[i][2]);
     }
     c.stroke();
-    if (k.tour) { // tours en miroir d'Euro-Mir
-      for (const [x, y, h] of [[-16, 6, 52], [26, 12, 40], [44, -8, 34]]) {
-        const X = k.x + x; const Y = (k.y + y) * PROFONDEUR;
-        const g = c.createLinearGradient(X - 9, 0, X + 9, 0);
-        g.addColorStop(0, '#8fa3b5'); g.addColorStop(0.45, '#e4edf2'); g.addColorStop(1, '#7c90a3');
-        c.fillStyle = g; c.beginPath(); c.roundRect(X - 9, Y - h, 18, h, 6); c.fill();
-      }
-    }
-    chemin(1); c.strokeStyle = '#ffffffa0'; c.lineWidth = trait + 1.6; c.stroke();
+    chemin(1); c.strokeStyle = '#ffffff90'; c.lineWidth = trait + 1.4; c.stroke();
     chemin(1); c.strokeStyle = att.rail; c.lineWidth = trait; c.stroke();
-    if (k.dome) this.peindreDome(c, k);
+    for (const [x, y, r, h] of att.tours ?? []) { // tours de verre d'Euro-Mir
+      const Y = y * PROFONDEUR; const H = h * HAUTEUR;
+      const g = c.createLinearGradient(x - r, 0, x + r, 0);
+      g.addColorStop(0, '#6f93b5'); g.addColorStop(0.4, '#d6e8f2'); g.addColorStop(1, '#5f82a3');
+      c.fillStyle = g; c.beginPath(); c.roundRect(x - r, Y - H, 2 * r, H + r * 0.4, [2, 2, r, r]); c.fill();
+      c.fillStyle = '#e4edf2'; c.beginPath(); c.ellipse(x, Y - H, r, r * PROFONDEUR, 0, 0, 7); c.fill();
+    }
+    if (att.sphere) this.peindreDome(c, k);
   }
 
   peindreDome(c, k) {
     const s = k.att.sphere;
-    const p = this.projeter(k, [s.x, s.y, s.z], [0, 0, 0]);
-    const r = s.r * k.trace.echelle * k.ech * 0.92;
+    const p = this.projeter([s.x, s.y, s.z], [0, 0, 0]);
+    const { r } = s;
     const g = c.createRadialGradient(p[0] - r * 0.35, p[1] - r * 0.45, r * 0.1, p[0], p[1], r);
-    g.addColorStop(0, '#ffffffe8'); g.addColorStop(0.6, '#cfd8ddd0'); g.addColorStop(1, '#93a3adc8');
+    g.addColorStop(0, '#ffffffe8'); g.addColorStop(0.6, '#cfd8ddd8'); g.addColorStop(1, '#93a3add0');
     c.fillStyle = g;
     c.beginPath(); c.arc(p[0], p[1], r, 0, 7); c.fill();
-    c.strokeStyle = '#7f909a90'; c.lineWidth = 0.6;
+    c.strokeStyle = '#7f909a90'; c.lineWidth = 0.4;
     for (const a of [0.25, 0.62, 0.92]) { c.beginPath(); c.ellipse(p[0], p[1], r * a, r, 0, 0, 7); c.stroke(); }
     for (const a of [-0.6, -0.2, 0.2, 0.6]) {
       const w = Math.sqrt(1 - a * a) * r;
@@ -337,9 +354,9 @@ export class Plan {
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.lineJoin = 'round';
     for (const [, q] of Object.entries(QUARTIERS)) {
-      const [x, y] = q.etiquette ?? q.graines[q.graines.length - 1];
+      const [x, y] = q.nomEn;
       const nom = q.nom.toUpperCase();
-      const ty = (y + (q.graines.length > 1 ? 46 : 52)) * PROFONDEUR;
+      const ty = y * PROFONDEUR;
       c.strokeStyle = '#eef4dfd8'; c.lineWidth = 3; c.strokeText(nom, x, ty);
       c.fillStyle = '#4a5a3a'; c.fillText(nom, x, ty);
     }
@@ -352,13 +369,13 @@ export class Plan {
     for (const k of this.circuits) {
       if (this.sx(k.droite) < 0 || this.sx(k.gauche) > this.l || this.sy(k.bas) < 0 || this.sy(k.haut) > this.h) continue;
       const { automate } = this.parc.get(k.att.id);
-      c.globalAlpha = k.dome ? 0.45 : 1;
+      c.globalAlpha = k.att.sphere || k.att.id === 'batavia' ? 0.6 : 1;
       c.beginPath();
       for (const t of automate.trains) {
         const demi = k.att.longueurTrain * 0.45;
         for (const [d0, d1] of [[-demi, 0], [0, demi]]) {
-          this.projeter(k, positionVoiture(k.trace, t.s, d0, t.pivot, p), a);
-          this.projeter(k, positionVoiture(k.trace, t.s, d1, t.pivot, p), b);
+          this.projeter(positionVoiture(k.trace, t.s, d0, t.pivot, p), a);
+          this.projeter(positionVoiture(k.trace, t.s, d1, t.pivot, p), b);
           c.moveTo(this.sx(a[0]), this.sy(a[1])); c.lineTo(this.sx(b[0]), this.sy(b[1]));
         }
       }

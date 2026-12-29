@@ -8,7 +8,8 @@ import { Modele, alea, rgb } from './geo.js';
 import { creerMatieres, animerEaux, texturePeinte } from './matieres.js';
 import { construireEnvirons, HORIZON } from './environs.js';
 import { construireVoie, tableLumiere } from './voie.js';
-import { construireQuai, repereQuai, placesAttente, PROFONDEUR, SORTIE } from './gare.js';
+import { Passage } from './passage.js';
+import { construireQuai, construirePortique, repereQuai, placesAttente, PROFONDEUR, SORTIE } from './gare.js';
 import {
   ENGINS, sieges, modeleVoiture, chassisEuromir, modelesPassager, modeleDebout, modeleHarnais, modeleMains,
   VETEMENTS, PANTALONS, PEAUX, CHEVEUX,
@@ -43,8 +44,9 @@ export class Monde {
     this.decor = decor;
     this.sol = decor.sol ?? 0;
     this.reperes = new Reperes(att, trace, this.sol);
-    this.rq = repereQuai(this.k, this.sol);
+    this.rq = repereQuai(this.k, this.sol, this.reperes);
     this.engin = ENGINS[att.id];
+    this.passage = new Passage(att, this.reperes, terrain.circuits); // rien ne sera posé sur le chemin des trains
     this.sieges = sieges(this.engin);
     this.pas = att.longueurTrain / att.voitures;
     this.uTrain = (trace.zones.find((z) => z.t === 'gare').s1 - 0.6 - att.longueurTrain / 2) - (this.rq.s0 + this.rq.s1) / 2;
@@ -56,32 +58,36 @@ export class Monde {
     this.eclairer();
 
     const ctx = {
-      att, trace, reperes: this.reperes, rq: this.rq, k: this.k, sol: this.sol, matieres: this.matieres, scene: this.scene,
+      att, trace, reperes: this.reperes, rq: this.rq, k: this.k, sol: this.sol, matieres: this.matieres, scene: this.scene, passage: this.passage, pieds: [],
       m: new Modele(), b: new Modele(), peint: new Modele(), lueur: new Modele(), halo: new Modele(), verre: new Modele(), eau: new Modele(),
       lampes: [], animations: [],
     };
     decor.preparer?.(ctx);
+    for (let v = 0; v < 24; v += 0.25) { const [x, , z] = this.rq.vers3D(0, 1, v); if (decor.interieur?.(x, 1, z, -1, ctx)) this.rq.facade = v; }
+    this.rq.allee = Math.max(this.rq.allee, this.rq.facade + 5.5); // l'entrée se fait depuis l'extérieur du bâtiment
     ctx.lumiere = decor.interieur ? tableLumiere(this.reperes, (x, y, z, s) => decor.interieur(x, y, z, s, ctx), ctx.lampes, decor.ambiante ?? '#1a1c20') : () => null;
     this.lumiere = ctx.lumiere;
     this.ctx = ctx;
 
     this.environs = construireEnvirons({
-      k: this.k, circuits: terrain.circuits, objets: terrain.objets, matieres: this.matieres, reperes: this.reperes, sol: this.sol, tranchee: decor.tranchee,
+      k: this.k, circuits: terrain.circuits, objets: terrain.objets, matieres: this.matieres, reperes: this.reperes, gabarit: this.passage.gabarit,
       couvert: decor.interieur && ((x, z) => decor.interieur(x, 1, z, -1, ctx)),
     });
     this.scene.add(this.environs);
     this.rangees = this.calculerRangees();
-    construireQuai({ k: this.k, rq: this.rq, m: ctx.m, b: ctx.b, verre: ctx.verre, lueur: ctx.lueur, rangees: this.rangees });
-    construireVoie({
-      att, trace, reperes: this.reperes, m: ctx.m, b: ctx.b, eau: ctx.eau, lumiere: ctx.lumiere, sansPoteau: decor.sansPoteau && ((f) => decor.sansPoteau(f, ctx)), allee: (x, z) => this.surAllee(x, z), styleCanal: decor.canal,
+    construireQuai({ k: this.k, rq: this.rq, m: ctx.m, b: ctx.b, verre: ctx.verre, lueur: ctx.lueur, rangees: this.rangees, passage: this.passage });
+    this.manques = construireVoie({
+      att, trace, reperes: this.reperes, m: ctx.m, b: ctx.b, eau: ctx.eau, lumiere: ctx.lumiere, passage: this.passage, styleCanal: decor.canal, pieds: ctx.pieds,
+      occupe: (x, y, z) => this.rq.occupe(x, y, z), sansPoteau: decor.sansPoteau && ((f) => decor.sansPoteau(f, ctx)), interdit: decor.interdit && ((x, y, z) => decor.interdit(x, y, z, ctx)),
     });
-    decor.batir?.(ctx);
+    ctx.manques = this.manques; decor.batir?.(ctx);
+    const portique = construirePortique({ k: this.k, rq: this.rq, m: ctx.m, libre: (f) => ctx.essai(f) });
     this.assembler(ctx);
     this.construirePortillons();
     this.construireTrains();
     this.construireFoule();
-    if (!decor.sansPanneau) this.panneau();
-    this.particules = new Particules(this.scene);
+    if (portique !== null) this.panneau(portique);
+    this.particules = new Particules(this.scene); this.particules.clarte = decor.embruns ?? 1;
     this.equipe = new Equipe(this);
     this.visiteur = null; // { train, siege } quand le joueur est à bord
     this.figer();
@@ -118,14 +124,6 @@ export class Monde {
     this.scene.fog.near = 180 - orage * 140;
   }
 
-  /** Vrai sur le chemin des visiteurs, du portique d'entrée à l'escalier. */
-  surAllee(x, z) {
-    const { rq } = this;
-    const dx = x - rq.centre[0]; const dz = z - rq.centre[1];
-    const v = dx * rq.vers[0] + dz * rq.vers[1];
-    return Math.abs(dx * rq.dir[0] + dz * rq.dir[1]) < 5.4 && v > 0 && v < rq.bord + PROFONDEUR + 32;
-  }
-
   /** Vrai si ce point est sous un toit : bâtiment, tunnel ou quai couvert. */
   aCouvert(p) {
     const { rq } = this;
@@ -150,7 +148,7 @@ export class Monde {
     poser(ctx.lueur, t.lueur, false);
     poser(ctx.verre, t.verre, false);
     poser(ctx.halo, t.halo, false);
-    poser(ctx.eau, t.eau(this.decor.eau ?? { fond: '#2a7f92' }), false);
+    const canal = poser(ctx.eau, t.eau(this.decor.eau ?? { fond: '#2a7f92' }), false); if (canal) canal.name = 'canal';
     for (const n of ['m', 'b', 'peint', 'lueur', 'verre', 'halo', 'eau']) ctx[n] = null; // libère la mémoire
   }
 
@@ -188,23 +186,23 @@ export class Monde {
     this.scene.add(this.feu);
   }
 
-  panneau() {
+  /** Le nom de l'attraction, des deux côtés du portique d'entrée. */
+  panneau(v) {
     const { rq, att } = this;
-    const t = texturePeinte(1024, 160, (c, w, h) => {
+    const t = texturePeinte(1024, 180, (c, w, h) => {
       c.fillStyle = '#1d2528'; c.fillRect(0, 0, w, h);
-      c.strokeStyle = this.engin.accent; c.lineWidth = 12; c.strokeRect(10, 10, w - 20, h - 20);
+      c.strokeStyle = att.couleur === '#20222a' ? '#c98a4a' : att.couleur; c.lineWidth = 12; c.strokeRect(10, 10, w - 20, h - 20);
       c.fillStyle = '#fbf6e6'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      let taille = 104;
+      let taille = 112;
       do { c.font = `700 ${taille}px "Barlow Condensed", sans-serif`; taille -= 4; } while (c.measureText(att.nom).width > w - 90);
       c.fillText(att.nom, w / 2, h / 2 + 6);
     });
-    const g = new PlaneGeometry(7.4, 1.16);
+    const g = new PlaneGeometry(6.7, 1.18);
     const mat = new MeshBasicMaterial({ map: t });
     for (const s of [1, -1]) {
       const o = new Mesh(g, mat);
-      const v = rq.bord + PROFONDEUR + 14 + 0.19 * s;
-      o.position.set(...rq.vers3D(0, 4.3, v));
-      o.lookAt(...rq.vers3D(0, 4.3, v + s));
+      o.position.set(...rq.vers3D(0, 3.85, v + 0.14 * s));
+      o.lookAt(...rq.vers3D(0, 3.85, v + 2 * s));
       this.scene.add(o);
     }
   }
@@ -225,8 +223,12 @@ export class Monde {
       this.scene.add(im);
       return im;
     };
-    this.tetes = instancier(modeleVoiture(att, true).geometrie(), nT);
-    this.suites = nV > 1 ? instancier(modeleVoiture(att, false).geometrie(), nT * (nV - 1)) : null;
+    // Une voiture = une partie fixe et une partie peinte, qui prend la couleur de son train.
+    const tete = modeleVoiture(att, true); const suite = modeleVoiture(att, false);
+    const poser = (m, n) => (n && !m.vide ? instancier(m.geometrie(), n) : null);
+    this.tetes = [poser(tete.fixe, nT), poser(tete.livree, nT)];
+    this.suites = [poser(suite.fixe, nT * (nV - 1)), poser(suite.livree, nT * (nV - 1))];
+    this.livrees = a.trains.map((_, i) => rgb(this.engin.livrees[i % this.engin.livrees.length]));
     this.chassis = att.rondes ? instancier(chassisEuromir(this.pas).geometrie(), nT * nV) : null;
 
     // Passagers : mêmes positions pour le corps, les jambes, la tête et les cheveux.
@@ -248,14 +250,14 @@ export class Monde {
     for (let i = 0; i < n; i++) this.bras.instanceColor.array.set(h() < 0.6 ? this.teintes.tete.subarray(i * 3, i * 3 + 3) : this.teintes.corps.subarray(i * 3, i * 3 + 3), i * 3);
     this.teintes.bras = this.bras.instanceColor.array.slice();
     this.enthousiasme = Array.from({ length: n }, h); // certains lèvent les bras, d'autres non
-    this.barres = att.harnais ? instancier(modeleHarnais().geometrie(), n) : null;
+    this.barres = att.harnais ? instancier(modeleHarnais(att.id).geometrie(), n) : null;
 
     // Ombre portée des voitures : une tache au sol, sans recalculer les ombres du décor.
     const o = new Modele().couleur('#26301c').disque(0, 0, 0, 0.5, 10);
     this.ombres = instancier(o.geometrie(), nT * nV, new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.33, depthWrite: false }));
     this.poses = Array.from({ length: nT * nV }, () => new Matrix4());
 
-    this.mains = new Mesh(modeleMains(!!att.harnais).geometrie(), mat);
+    this.mains = new Mesh(modeleMains(att.id).geometrie(), mat);
     this.mains.visible = false; this.mains.matrixAutoUpdate = false; this.mains.frustumCulled = false;
     this.scene.add(this.mains);
   }
@@ -310,12 +312,14 @@ export class Monde {
           this.chassis.setMatrixAt(iv, pose);
           caisse = M2.copy(pose).multiply(M.makeRotationY((t.angle * Math.PI) / 180));
         }
-        if (v === 0) this.tetes.setMatrixAt(i, caisse); else this.suites.setMatrixAt(i * (nV - 1) + v - 1, caisse);
+        const [rames, ir] = v === 0 ? [this.tetes, i] : [this.suites, i * (nV - 1) + v - 1];
+        for (const im of rames) im?.setMatrixAt(ir, caisse);
         const s = t.s + ((nV - 1) / 2 - v) * this.pas;
         const lu = this.lumiere(((s % this.trace.L) + this.trace.L) % this.trace.L);
         const [lr, lg, lb] = lu ?? [1, 1, 1];
-        const teinter = (im, j) => { im.instanceColor.array[j * 3] = lr; im.instanceColor.array[j * 3 + 1] = lg; im.instanceColor.array[j * 3 + 2] = lb; };
-        if (v === 0) teinter(this.tetes, i); else teinter(this.suites, i * (nV - 1) + v - 1);
+        const teinter = (im, j, c = BLANC) => { im.instanceColor.array[j * 3] = c[0] * lr; im.instanceColor.array[j * 3 + 1] = c[1] * lg; im.instanceColor.array[j * 3 + 2] = c[2] * lb; };
+        if (rames[0]) teinter(rames[0], ir);
+        if (rames[1]) teinter(rames[1], ir, this.livrees[i]);
         if (this.chassis) teinter(this.chassis, iv);
         // Ombre au sol
         const px = caisse.elements[12]; const py = caisse.elements[13]; const pz = caisse.elements[14];
@@ -364,11 +368,12 @@ export class Monde {
     if (!bouge) return;
     this.etaitDedans = !!this.decor.interieur;
     this.pMat.needsUpdate = true;
-    for (const im of [this.tetes, this.suites, this.chassis, this.bras, this.barres, this.ombres, ...Object.values(this.passagers)]) {
+    for (const im of [...this.tetes, ...this.suites, this.chassis, this.bras, this.barres, this.ombres, ...Object.values(this.passagers)]) {
       if (!im) continue;
       im.instanceMatrix.needsUpdate = true;
-      if (this.etaitDedans) im.instanceColor.needsUpdate = true;
+      if (this.etaitDedans || !this.peints) im.instanceColor.needsUpdate = true;
     }
+    this.peints = true; // en plein air, la couleur des trains ne change plus
   }
 
   // --- Foule ---------------------------------------------------------------------------------------------------
@@ -523,3 +528,4 @@ export class Monde {
 
 const RETOURNE = new Matrix4().makeRotationY(Math.PI);
 const BR = new Matrix4();
+const BLANC = [1, 1, 1];

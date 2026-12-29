@@ -126,9 +126,8 @@ export class Visiteur {
     const { rq } = monde;
     const h = rq.plancher;
     const v1 = rq.bord + 6.2; // haut de l'escalier
-    const marches = Math.max(1, Math.round(h / 0.2)) * 0.36;
     this.chemin = this.tracer([
-      rq.vers3D(1.2, TAILLE, v1 + marches + 21), rq.vers3D(0, TAILLE, v1 + marches + 5), rq.vers3D(0, TAILLE, v1 + marches + 0.4),
+      rq.vers3D(0.6, TAILLE, rq.allee - 1), rq.vers3D(0, TAILLE, rq.pied + 3), rq.vers3D(0, TAILLE, rq.pied + 0.4),
       rq.vers3D(0, h + TAILLE, v1 - 0.1), rq.vers3D(0, h + TAILLE, v1 - 0.8),
     ]);
     this.marche = 0;

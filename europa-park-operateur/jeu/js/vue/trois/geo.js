@@ -243,6 +243,15 @@ export class Modele {
     return this;
   }
 
+  /** Polygone horizontal à la hauteur y, vu du dessus (ou du dessous). Points : [x, z]. */
+  dalle(p, y, dessous = false) {
+    const t = trianguler(p);
+    const base = this.pos.length / 3;
+    for (const q of p) this.sommet(q[0], y, q[1], 0, dessous ? -1 : 1, 0);
+    for (let i = 0; i < t.length; i += 3) if (dessous) this.ind.push(base + t[i], base + t[i + 1], base + t[i + 2]); else this.ind.push(base + t[i], base + t[i + 2], base + t[i + 1]);
+    return this;
+  }
+
   /** Éclairage peint une fois pour toutes : multiplie chaque couleur par la lumière des lampes. */
   cuire(lampes, ambiante) {
     const amb = rgb(ambiante);
@@ -263,6 +272,30 @@ export class Modele {
     g.setIndex(new BufferAttribute(n > 65535 ? new Uint32Array(this.ind) : new Uint16Array(this.ind), 1));
     return g;
   }
+}
+
+/** Découpe un polygone simple en triangles : liste d'indices, trois par trois. */
+export function trianguler(p) {
+  const aire = p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0);
+  const reste = p.map((_, i) => i);
+  if (aire < 0) reste.reverse();
+  const croix = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const tri = [];
+  for (let garde = 0; reste.length > 2 && garde < 20000; garde++) {
+    let coupe = false;
+    for (let i = 0; i < reste.length; i++) {
+      const [ia, ib, ic] = [reste[(i + reste.length - 1) % reste.length], reste[i], reste[(i + 1) % reste.length]];
+      const [a, b, c] = [p[ia], p[ib], p[ic]];
+      if (croix(a, b, c) <= 1e-9) continue;
+      if (reste.some((j) => j !== ia && j !== ib && j !== ic && croix(a, b, p[j]) >= 0 && croix(b, c, p[j]) >= 0 && croix(c, a, p[j]) >= 0)) continue;
+      tri.push(ia, ib, ic);
+      reste.splice(i, 1);
+      coupe = true;
+      break;
+    }
+    if (!coupe) reste.splice(0, 1); // points alignés ou doubles : on passe
+  }
+  return tri;
 }
 
 /** Lumière reçue en un point. Une lampe : { p: [x, y, z], c: couleur, f: force, r: portée en mètres }. */

@@ -14,7 +14,7 @@ export class Particules {
     this.p = new Float32Array(MAX * 3); this.v = new Float32Array(MAX * 3);
     this.c = new Float32Array(MAX * 4); this.t = new Float32Array(MAX); // taille affichée
     this.vie = new Float32Array(MAX); this.base = new Float32Array(MAX); this.type = new Array(MAX).fill(TYPES.eau);
-    this.n = 0; this.actives = 0;
+    this.n = 0; this.actives = 0; this.clarte = 1; // moins vive dans les décors de nuit
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(this.p, 3).setUsage(DynamicDrawUsage));
     g.setAttribute('teinte', new BufferAttribute(this.c, 4).setUsage(DynamicDrawUsage));
@@ -46,12 +46,12 @@ export class Particules {
     this.points.material.uniforms.uEchelle.value = this.hauteur / (2 * Math.tan((camera.fov * Math.PI) / 360));
     for (let i = 0; i < MAX; i++) {
       if (this.vie[i] <= 0) { this.t[i] = 0; continue; }
-      const t = this.type[i];
+      const t = this.type[i]; const e = t === TYPES.eau ? this.clarte : 1;
       this.vie[i] -= dt / t.vie;
       this.v[i * 3 + 1] -= t.g * dt;
       for (let c = 0; c < 3; c++) this.p[i * 3 + c] += this.v[i * 3 + c] * dt;
       this.t[i] = Math.max(0, this.base[i] * (1 + t.croit * (1 - this.vie[i])));
-      this.c.set([t.c[0], t.c[1], t.c[2], t.a * Math.max(0, Math.min(1, this.vie[i] * 2))], i * 4);
+      this.c.set([t.c[0] * e, t.c[1] * e, t.c[2] * e, t.a * Math.max(0, Math.min(1, this.vie[i] * 2))], i * 4);
     }
     const g = this.points.geometry.attributes;
     g.position.needsUpdate = g.teinte.needsUpdate = g.taille.needsUpdate = true;
