@@ -1,0 +1,10 @@
+{
+  "name": "europa-park-operateur",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "verifier": "node tests/verifier.js",
+    "jouer": "python3 -m http.server -d jeu 8000"
+  }
+}

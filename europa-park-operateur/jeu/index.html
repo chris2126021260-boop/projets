@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0f1719">
+<title>Europa-Park Operator Simulator</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Plan du parc -->
+<main id="plan" class="vue">
+  <canvas id="carte" aria-label="Plan du parc"></canvas>
+  <header class="titre-plan">
+    <h1>Europa-Park <span>Operator Simulator</span></h1>
+    <div class="outils">
+      <button class="bouton-clair" data-aller="livre">Livre du parc</button>
+      <button class="bouton-clair" data-aller="reglages">Réglages</button>
+    </div>
+  </header>
+  <nav id="quartiers" aria-label="Quartiers"></nav>
+  <section id="volet" aria-live="polite"></section>
+</main>
+
+<!-- Cabine de commande -->
+<main id="cabine" class="vue" hidden>
+  <header class="bandeau">
+    <button class="bouton-sombre" data-retour>Plan</button>
+    <div class="poste"><strong id="nom-poste"></strong><span id="quartier-poste"></span></div>
+    <button class="bouton-sombre" id="vitesse" aria-label="Vitesse du temps">×1</button>
+    <button class="bouton-sombre" id="fiche-poste">Fiche</button>
+    <button class="bouton-sombre" id="muet" aria-pressed="false">Son</button>
+  </header>
+  <section class="ecran">
+    <div class="legende" aria-hidden="true"><i class="libre"></i>libre <i class="occupe"></i>occupé <i class="attente"></i>freinage, attente</div>
+    <canvas id="synoptique" aria-label="Schéma du circuit"></canvas>
+    <canvas id="profil" aria-label="Profil du circuit"></canvas>
+    <p id="message" role="status"></p>
+  </section>
+  <section class="console">
+    <dl id="mesures">
+      <div><dt>File</dt><dd id="m-file">0</dd></div>
+      <div><dt>Attente</dt><dd id="m-attente">0 min</dd></div>
+      <div class="jauge"><dt>Débit par heure</dt><dd id="m-debit">0</dd><b><i id="m-jauge"></i></b></div>
+      <div><dt>Record</dt><dd id="m-record">0</dd></div>
+      <div><dt>Série</dt><dd id="m-serie">0</dd></div>
+    </dl>
+    <canvas id="camera" aria-label="Caméra du quai"></canvas>
+    <ul id="voyants"></ul>
+    <div id="pupitre">
+      <div class="plaque barrieres"><span class="gravure">Barrières</span>
+        <button class="bp blanc" data-geste="ouvrirBarrieres">Ouvrir</button>
+        <button class="bp blanc" data-geste="fermerBarrieres">Fermer</button></div>
+      <div class="plaque harnais"><span class="gravure">Harnais</span>
+        <button class="bp jaune" data-geste="deverrouiller">Déver&shy;rouiller</button>
+        <button class="bp jaune" data-geste="verrouiller">Ver&shy;rouiller</button></div>
+      <div class="plaque urgence"><button id="urgence" aria-label="Arrêt d’urgence" aria-pressed="false"><span></span></button><span class="gravure" id="gravure-urgence">Arrêt d’urgence</span></div>
+      <div class="plaque depart"><span class="gravure">Départ</span><button class="bp vert" data-geste="depart">Départ train</button></div>
+      <div class="plaque reset"><span class="gravure">Blocs</span><button class="bp bleu" data-geste="reset">Reset</button></div>
+      <div class="plaque special" id="special" hidden></div>
+    </div>
+  </section>
+</main>
+
+<!-- Livre du parc -->
+<main id="livre" class="vue" hidden>
+  <header class="bandeau clair">
+    <button class="bouton-clair" data-retour>Fermer</button>
+    <div class="poste"><strong>Livre du parc</strong></div>
+  </header>
+  <nav id="onglets" aria-label="Quartiers"></nav>
+  <article id="page"></article>
+  <footer class="tourner">
+    <button class="bouton-clair" id="page-avant">Précédente</button>
+    <span id="numero-page"></span>
+    <button class="bouton-clair" id="page-apres">Suivante</button>
+  </footer>
+</main>
+
+<!-- Réglages -->
+<main id="reglages" class="vue" hidden>
+  <header class="bandeau clair">
+    <button class="bouton-clair" data-retour>Fermer</button>
+    <div class="poste"><strong>Réglages</strong></div>
+  </header>
+  <div class="feuille">
+    <label class="reglage"><span><b>Son</b>Pupitre, lift, harnais, lancements</span><input type="checkbox" data-reglage="son"></label>
+    <label class="reglage"><span><b>Vibrations</b>À chaque commande et à l’arrêt d’urgence</span><input type="checkbox" data-reglage="vibrations"></label>
+    <label class="reglage"><span><b>Voyants d’aide</b>La prochaine commande utile clignote</span><input type="checkbox" data-reglage="aide"></label>
+    <label class="reglage"><span><b>Incidents techniques</b>Harnais mal enclenché, capteur de bloc en défaut</span><input type="checkbox" data-reglage="incidents"></label>
+    <div class="reglage"><span><b>Statistiques</b>Elles restent sur ce téléphone</span><button class="bouton-clair" id="effacer">Effacer</button></div>
+    <p class="mention">Jeu de fan, sans lien avec Europa-Park ni Mack Rides. Aucun logo, son ou plan officiel n’est utilisé : les tracés sont des schémas, et les chiffres viennent de sources publiques. Sans publicité, sans connexion.</p>
+  </div>
+</main>
+
+<script type="module" src="js/appli.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Le coup-de-poing rouge du pupitre, une boucle de circuit gravée dessus. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#23292C" android:pathData="M54,25a29,29 0,1 0,0.01 0z" />
+    <path android:fillColor="#7A0D12" android:pathData="M54,31a24,24 0,1 0,0.01 0z" />
+    <path android:fillColor="#D8232A" android:pathData="M54,28.5a24,24 0,1 0,0.01 0z" />
+    <path android:fillColor="#F0555A" android:pathData="M42.5,39.5a16,16 0,0 1,14 -6.5a1.6,1.6 0,0 1,0 3.2a13,13 0,0 0,-11.4 5.4a1.6,1.6 0,0 1,-2.6 -2.1z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="3.4" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M36.5,62.5h15.5c8.5,0 12.5,-5.6 12.5,-11.4c0,-5.6 -4.4,-9.6 -9.6,-9.6c-5.2,0 -9.4,4 -9.4,9.4c0,6 4.6,11.6 12.5,11.6h13.5" />
+</vector>
