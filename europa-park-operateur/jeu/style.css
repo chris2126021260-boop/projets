@@ -194,6 +194,26 @@ canvas { display: block; }
   .volet-ouvert #quartiers { right: min(380px, 48vw); }
   #volet dl { grid-template-columns: repeat(2, auto); justify-content: start; gap: 6px 34px; }
 }
+/* Paysage très bas et une commande de plus : les compteurs tiennent sur une ligne */
+@media (orientation: landscape) and (max-height: 430px) {
+  .avec-special:not(.grande-camera) #mesures { grid-template-columns: auto auto 1fr; }
+  .avec-special:not(.grande-camera) #mesures div { display: flex; align-items: baseline; gap: 6px; padding: 3px 8px 4px; }
+  .avec-special:not(.grande-camera) #mesures dd { font-size: 14px; }
+  .avec-special:not(.grande-camera) #mesures div:nth-child(n+4) { display: none; }
+  .avec-special .depart .bp, .avec-special .reset .bp { min-height: 56px; }
+  .avec-special #urgence { width: 58px; height: 58px; }
+}
+@media (orientation: landscape) and (max-height: 385px) {
+  .avec-special .bandeau .bouton-sombre { min-height: 38px; }
+  .avec-special .console { gap: 4px; padding-top: 4px; padding-bottom: calc(var(--bas) + 4px); grid-template-rows: 23px minmax(36px, 1fr) auto auto; }
+  .avec-special.grande-camera .console { grid-template-rows: auto auto auto; }
+  .avec-special .plaque { padding: 1px 5px 5px; }
+  .avec-special .bp { min-height: 44px; }
+  .avec-special .depart .bp, .avec-special .reset .bp { min-height: 50px; }
+  .avec-special .urgence { padding: 3px 4px 2px; }
+  .avec-special #urgence { width: 52px; height: 52px; }
+  .avec-special .special .bp { min-height: 34px; }
+}
 /* Petits téléphones en hauteur */
 @media (orientation: portrait) and (max-height: 720px) {
   #surveillance { height: 84px; } #profil { height: 48px; }

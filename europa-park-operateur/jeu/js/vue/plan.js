@@ -396,8 +396,13 @@ export class Plan {
       const l = c.measureText(nom).width + 28;
       const h = choisi ? 30 : 25;
       const e = { x: this.sx(k.milieu[0]) - l / 2, y: this.sy(k.haut) - h - 8, l, h };
-      // Deux étiquettes ne se recouvrent pas : la seconde descend sous son circuit.
-      if (poses.some((p) => e.x < p.x + p.l + 4 && p.x < e.x + e.l + 4 && e.y < p.y + p.h + 3 && p.y < e.y + e.h + 3)) e.y = this.sy(k.bas) + 6;
+      // Deux étiquettes ne se recouvrent pas : au-dessus du circuit, sinon dessous, sinon à droite ou à gauche.
+      const milieu = (this.sy(k.haut) + this.sy(k.bas) - h) / 2;
+      const places = [[e.x, e.y], [e.x, this.sy(k.bas) + 6], [this.sx(k.droite) + 6, milieu], [this.sx(k.gauche) - l - 6, milieu], [e.x, milieu]];
+      const pris = ([x, y]) => poses.some((p) => x < p.x + p.l + 4 && p.x < x + l + 4 && y < p.y + p.h + 3 && p.y < y + h + 3);
+      const cache = ([x, y]) => this.circuits.some((q) => q !== k && x < this.sx(q.droite) && this.sx(q.gauche) < x + l && y < this.sy(q.bas) && this.sy(q.haut) < y + h);
+      const libres = places.filter((q) => !pris(q));
+      [e.x, e.y] = libres[0] === places[0] ? places[0] : libres.find((q) => !cache(q)) ?? libres[0] ?? places[0];
       k.etiquette = e;
       poses.push(e);
       c.fillStyle = '#1d252830';

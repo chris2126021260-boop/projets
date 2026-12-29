@@ -3,7 +3,9 @@
 //
 //  sol          altitude du sol, retirée de toutes les hauteurs
 //  ambiante     lumière minimale à l'intérieur
-//  canal, eau   aspect des canaux
+//  canal, eau   aspect des canaux ; embruns : clarté des éclaboussures
+//  vue          caméra « circuit » placée à l'intérieur : { de, vers }
+//  ferme        bâtiment sans fenêtre : le parc n'est pas dessiné quand on est au fond
 //  preparer     déclare salles, tunnels et lampes (la lumière de la voie en dépend)
 //  batir        pose les volumes ; tous passent par le contrôle du passage des trains
 import { outiller } from './blocs-decor.js';

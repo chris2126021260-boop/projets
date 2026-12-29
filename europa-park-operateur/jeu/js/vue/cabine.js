@@ -189,6 +189,7 @@ export class Cabine {
         son.jouer.touche();
       });
     }
+    $('#cabine').classList.toggle('avec-special', !el.hidden);
   }
 
   preparerVoyants() {

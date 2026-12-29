@@ -7,7 +7,7 @@ export default {
   ambiante: '#9a9da2',
   preparer(ctx) {
     const [hall, petit] = batimentsDe('silver-star');
-    this.hall = ctx.salle(hall.p, hall.h); this.petit = ctx.salle(petit.p, petit.h);
+    this.hall = ctx.salle(hall.p, hall.h); this.petit = ctx.salle(petit.p, Math.max(petit.h, ctx.rq.plancher + 3.4)); // plus haut que la cabine
     const q = ctx.rq;
     for (const x of [-10, -5, 0, 5, 10]) for (const v of [-2.8, 4]) { const p = q.vers3D(x, q.plancher + 4.3, v); ctx.lampe(...p, '#fff4e6', 0.7, 4.5); }
     ctx.lampe(...q.vers3D(13, q.plancher + 3, 0), '#ff3a30', 1.1, 4);

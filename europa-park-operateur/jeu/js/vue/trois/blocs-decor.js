@@ -237,13 +237,19 @@ export function halle(ctx, { p: contour, h, solY = 0, mur = '#8d9498', toit = '#
   const percer = (y0, y1) => {
     const nx = Math.ceil(x1 - x0); const nz = Math.ceil(z1 - z0);
     const marque = Array.from({ length: nx }, (_, i) => Array.from({ length: nz }, (_v, j) => { const x = x0 + i + 0.5; const z = z0 + j + 0.5; for (let y = y0; y <= y1; y += 0.5) if (pris(x, y, z)) return true; return false; }));
-    return rectangles(marque, nx, nz).map(([a, b, c, d]) => [x0 + a, z0 + b, x0 + c + 1, z0 + d + 1]);
+    const vers = ([a, b, c, d]) => [x0 + a, z0 + b, x0 + c + 1, z0 + d + 1];
+    const simples = rectangles(marque, nx, nz);
+    const pleins = marque.reduce((s, r) => s + r.filter(Boolean).length, 0); const aires = simples.reduce((s, [a, b, c, d]) => s + (c - a + 1) * (d - b + 1), 0);
+    if (aires < pleins * 4) return simples.map(vers);
+    // Voie en biais : un seul rectangle ouvrirait la moitié du toit. On suit le passage, bande par bande.
+    return marque.flatMap((r, i) => { const j = r.indexOf(true); return j < 0 ? [] : [vers([i, j, i, r.lastIndexOf(true)])]; });
   };
-  const trous = percer(h - 0.5, h + (pentes ? pentes : 0.2));
+  const enPente = pentes && p.length === 4 && !percer(h - 0.5, h + pentes).length; // un train passe trop près du faîte : le toit sera plat
+  const trous = enPente ? [] : percer(h - 0.5, h + 0.2);
   if (!sansSol) { peint.couleur(sol); dalleTrouee(peint, p, solY + 0.03, [], { pas: 2.2 }); }
   peint.couleur(plafond); dalleTrouee(peint, p, h - 0.32, trous, { dessous: true });
   m.couleur(toit);
-  if (pentes && p.length === 4 && !trous.length) {
+  if (enPente) {
     const [a, b, c, d] = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]) >= Math.hypot(p[2][0] - p[1][0], p[2][1] - p[1][1]) ? p : [p[1], p[2], p[3], p[0]];
     const m1 = [(a[0] + d[0]) / 2, (a[1] + d[1]) / 2]; const m2 = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2];
     const l = Math.hypot(m2[0] - m1[0], m2[1] - m1[1]); const v = [(m2[0] - m1[0]) / l, (m2[1] - m1[1]) / l];

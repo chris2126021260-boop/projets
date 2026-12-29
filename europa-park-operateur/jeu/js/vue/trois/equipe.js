@@ -83,8 +83,11 @@ export class Equipe {
     if (t) monde.reperes.point(t.s, 0, 0, f);
     const u = t ? (f.p[0] - rq.centre[0]) * rq.dir[0] + (f.p[2] - rq.centre[1]) * rq.dir[1] : 0;
     this.u = u;
+    // Nacelles suspendues : leur toit de feuilles boucherait la vue, la caméra passe devant le train, ou dessous.
+    const suspendu = monde.att.id === 'arthur';
+    if (i.type === 'malaise' && suspendu) return vue(rq.vers3D(u + 1, h, rq.bord + 1.35), rq.vers3D(u + monde.att.longueurTrain / 2 + 1.4, h + 2.3, rq.bord - 0.2));
     if (i.type === 'malaise') return vue(rq.vers3D(u + 1, h, rq.bord + 1.35), rq.vers3D(u - 3.4, h + 2.5, -(rq.bord + 0.8)));
-    if (i.type === 'salissure') return vue(rq.vers3D(u, h, rq.bord * 0.5), rq.vers3D(u - 6, h + 2.9, -(rq.bord + 1.1)));
+    if (i.type === 'salissure') return vue(rq.vers3D(u, h, rq.bord * 0.5), rq.vers3D(u - 6, h + (suspendu ? 1.5 : 2.9), -(rq.bord + 1.1)));
     if (i.type === 'orage') { this.lieu = null; return null; }
     // Sur la voie : la fin du bloc, là où passe la passerelle ; ou à côté du train arrêté sur son lift.
     const z = a.blocs[i.bloc].fin;

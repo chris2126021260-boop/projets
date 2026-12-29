@@ -15,6 +15,7 @@ import {
   VETEMENTS, PANTALONS, PEAUX, CHEVEUX,
 } from './vehicules.js';
 import { decorDe } from './decors.js';
+import { morceler } from './morceaux.js';
 import { Particules } from './particules.js';
 import { Equipe } from './equipe.js';
 
@@ -135,11 +136,13 @@ export class Monde {
 
   assembler(ctx) {
     const { matieres: t } = this;
+    const fixes = [];
     const poser = (modele, mat, ombre) => {
       if (modele.vide) return null;
       const o = new Mesh(modele.geometrie(), mat);
       o.castShadow = ombre; o.receiveShadow = ombre;
       this.scene.add(o);
+      fixes.push(o);
       return o;
     };
     poser(ctx.m, t.mat, true);
@@ -149,6 +152,8 @@ export class Monde {
     poser(ctx.verre, t.verre, false);
     poser(ctx.halo, t.halo, false);
     const canal = poser(ctx.eau, t.eau(this.decor.eau ?? { fond: '#2a7f92' }), false); if (canal) canal.name = 'canal';
+    this.environs.traverse((o) => { if (o.isMesh && o.name !== 'ciel') fixes.push(o); });
+    fixes.forEach(morceler);
     for (const n of ['m', 'b', 'peint', 'lueur', 'verre', 'halo', 'eau']) ctx[n] = null; // libère la mémoire
   }
 
@@ -471,6 +476,10 @@ export class Monde {
     for (const f of this.ctx.animations) f(this.temps, dt, this);
     this.gerbes();
     this.particules.animer(dt, camera);
+    if (this.decor.ferme) { // au fond d'un bâtiment sans fenêtre, le parc ne se voit pas : inutile de le dessiner
+      const { x, y, z } = camera.position; const [u, v] = this.rq.local(x, z);
+      this.environs.visible = !this.decor.interieur(x, y, z, -1, this.ctx) || Math.hypot(u, v - this.rq.facade) < 24;
+    }
     const c = this.environs.getObjectByName('ciel');
     if (c) { c.position.set(camera.position.x, 0, camera.position.z); c.updateMatrix(); c.updateMatrixWorld(); }
   }

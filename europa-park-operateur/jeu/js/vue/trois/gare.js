@@ -53,7 +53,7 @@ export function repereQuai(k, sol, reperes) {
       if (Math.abs(u) < demi && v > bord - 0.05 && v < v1 && h < plancher + 2.6) return true;
       if (Math.abs(u) < demi && v < -bord + 0.05 && v > -(bord + SORTIE) && h < plancher + 2.6) return true;
       if (Math.abs(u) < 3 && v >= v1 && v < this.allee) { const sol = Math.max(0, plancher * (1 - (v - v1) / (pied - v1))); return h > sol - 0.6 && h < sol + 3; }
-      if (Math.abs(u) < 2 && v <= -(bord + SORTIE) && v > -(bord + SORTIE + marches(plancher) * 0.36 + 2)) return h < plancher + 2.6;
+      if (Math.abs(u) < 2 && v <= -(bord + SORTIE) && v > -(bord + SORTIE + marches(plancher) * 0.36 + 2)) return h < Math.max(0, plancher * (1 + (v + bord + SORTIE) / (marches(plancher) * 0.36))) + 2.6;
       return u > demi - 1.4 && u < demi + 2.4 && v > bord + 1.4 && v < bord + 5 && h < plancher + 2.8; // cabine
     },
   };

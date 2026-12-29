@@ -76,6 +76,10 @@ export class Modele {
     const ux = b[0] - a[0]; const uy = b[1] - a[1]; const uz = b[2] - a[2];
     const vx = d[0] - a[0]; const vy = d[1] - a[1]; const vz = d[2] - a[2];
     let nx = uy * vz - uz * vy; let ny = uz * vx - ux * vz; let nz = ux * vy - uy * vx;
+    if (Math.hypot(nx, ny, nz) < 1e-6) { // deux coins confondus : les diagonales donnent la bonne orientation
+      const p = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; const q = [d[0] - b[0], d[1] - b[1], d[2] - b[2]];
+      nx = p[1] * q[2] - p[2] * q[1]; ny = p[2] * q[0] - p[0] * q[2]; nz = p[0] * q[1] - p[1] * q[0];
+    }
     const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     const i = this.sommet(...a, nx, ny, nz, couleurs?.[0]);
     this.sommet(...b, nx, ny, nz, couleurs?.[1]);

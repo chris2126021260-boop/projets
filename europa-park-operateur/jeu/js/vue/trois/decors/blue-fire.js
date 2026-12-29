@@ -10,7 +10,8 @@ export default {
   preparer(ctx) {
     const [grange, ...annexes] = batimentsDe('blue-fire');
     this.grange = ctx.salle(grange.p, grange.h);
-    this.annexes = annexes.map((b) => ctx.salle(b.p, b.h));
+    // Les deux premières halles sont rehaussées : la voie y entre à la hauteur du quai.
+    this.annexes = annexes.map((b, i) => ctx.salle(b.p, Math.max(b.h, [9.4, 10.4][i] ?? 0)));
     const q = ctx.rq; this.lampes = [-6.5, -2.2, 2.2, 6.5].flatMap((x) => [[x, q.bord + 2.4], [x, -(q.bord + 1.8)]]).map(([x, v]) => q.vers3D(x, q.plancher + 3.9, v));
     for (const [x, y, z] of this.lampes) ctx.lampe(x, y - 0.4, z, '#ffd9a8', 0.95, 4.6);
     const c = ctx.zone("Chaufferie de l'Artemis"); const s = ctx.zone('Sas de lancement');

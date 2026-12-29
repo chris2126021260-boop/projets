@@ -26,8 +26,14 @@ export function quai(monde, camera) {
   camera.fov = camera.aspect > 2.2 ? 40 : ouverture(camera, 46, 58);
 }
 
-/** Tout le circuit, vu d'un mât à l'extérieur. */
+/** Tout le circuit, vu d'un mât à l'extérieur, ou de l'intérieur si le bâtiment est fermé. */
 export function circuit(monde, camera) {
+  const { vue } = monde.decor;
+  if (vue) {
+    viser(camera, ...vue.de, vue.vers[0] + Math.sin(monde.temps * 0.05) * 9, vue.vers[1], vue.vers[2]);
+    camera.fov = ouverture(camera, camera.aspect > 2 ? 34 : 46, 74);
+    return;
+  }
   const b = monde.trace.boite;
   const cx = (b.x0 + b.x1) / 2; const cz = (b.y0 + b.y1) / 2;
   const r = Math.hypot(b.x1 - b.x0, b.y1 - b.y0) / 2;

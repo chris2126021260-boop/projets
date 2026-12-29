@@ -7,6 +7,8 @@ const V = 'Village de pêcheurs'; const T = 'Temple caché'; const J = 'Jungle e
 
 export default {
   sol: 1.5,
+  ferme: true,
+  vue: { de: [-40, 8.4, 255], vers: [-40, 1, 205] },
   ambiante: '#34344e',
   eau: { fond: '#0f2438', ciel: '#2c3c66', soleil: '#ffb070', clarte: 0.9 },
   embruns: 0.34, // clarté des éclaboussures, de nuit
