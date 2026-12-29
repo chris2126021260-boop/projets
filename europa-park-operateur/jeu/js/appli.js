@@ -38,7 +38,7 @@ let quartierChoisi = null;
 const plan = new Plan($('#carte'), parc, { choisir });
 const cabine = new Cabine();
 const visiteur = new Visiteur();
-const livre = new Livre(parc, (id) => { pile = ['plan']; piloter(id); }, (id) => { pile = ['plan']; visiter(id); });
+const livre = new Livre(parc, piloter, visiter);
 
 function montrer(vue) {
   for (const v of VUES) $(`#${v}`).hidden = v !== vue;
@@ -63,6 +63,7 @@ function retour() {
 }
 
 function piloter(id) {
+  pile = ['plan']; // « Plan » ramène toujours au parc
   if (cabine.a) cabine.fermer();
   bilan = null;
   choisir(id);
@@ -72,6 +73,7 @@ function piloter(id) {
 
 /** Entrer dans l'attraction en simple visiteur, et monter à bord. */
 function visiter(id) {
+  pile = ['plan']; // « Plan » ramène toujours au parc
   if (cabine.a) cabine.fermer();
   bilan = null;
   choisir(id);

@@ -360,6 +360,7 @@ export class Cabine {
     }
     if (q.montes < q.places && (q.montes === 0 || q.cmdBarrieres)) {
       if (q.cmdHarnais) return ['Déverrouiller les harnais.', '', 'deverrouiller'];
+      if (this.att.harnais && q.harnais > 0) return ['Ouverture des harnais.', '', null];
       if (!q.cmdBarrieres) return ['Quai prêt. Ouvrir les barrières.', '', 'ouvrirBarrieres'];
       return [`Embarquement : ${q.montes} sur ${q.places}.`, '', null];
     }
@@ -368,7 +369,7 @@ export class Cabine {
     if (this.att.harnais && !q.cmdHarnais) return [`${q.montes} à bord. Verrouiller les harnais.`, '', 'verrouiller'];
     if (!q.harnaisSurs) return ['Contrôle des harnais.', '', null];
     const actif = a.imprevus.actif;
-    if (actif?.type === 'orage') return [`Prêt. Orage : attendre encore ${Math.max(1, Math.ceil((1 - a.imprevus.avancement) * 48))} s.`, 'attention', null];
+    if (actif?.type === 'orage') return [`Prêt. Orage : attendre encore ${Math.max(1, Math.ceil((1 - a.imprevus.avancement) * FICHES.orage.duree))} s.`, 'attention', null];
     if (q.blocSuivant === a.imprevus.blocInterdit) return [`Prêt. Bloc ${q.blocSuivant + 1} fermé : la Technique est sur la voie.`, 'attention', null];
     if (!a.libre(q.blocSuivant)) return [`Prêt. Attendre : bloc ${q.blocSuivant + 1} occupé.`, 'attention', null];
     if (!q.voieLibre) return ['Prêt. Attendre la recharge du lancement.', 'attention', null];
