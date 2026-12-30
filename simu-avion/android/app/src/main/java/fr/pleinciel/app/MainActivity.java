@@ -1,6 +1,7 @@
 package fr.pleinciel.app;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.Presentation;
 import android.app.UiModeManager;
 import android.content.ActivityNotFoundException;
@@ -15,6 +16,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.Display;
@@ -22,6 +24,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -60,6 +63,9 @@ public class MainActivity extends Activity {
     /** Dernier état dit à la page du téléphone, redit quand elle finit de s'ouvrir après la liaison. */
     private String dit;
     private WifiManager.WifiLock wifi;
+    private boolean tele;
+    private int arrets;
+    private long dernierArret;
     private final Handler h = new Handler(Looper.getMainLooper());
 
     @Override
@@ -87,7 +93,9 @@ public class MainActivity extends Activity {
         setContentView(web);
         plein();
         UiModeManager ui = (UiModeManager) getSystemService(UI_MODE_SERVICE);
-        if (ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION || getPackageManager().hasSystemFeature("android.software.leanback") || getIntent().getBooleanExtra("tele", false)) {
+        tele = ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION || getPackageManager().hasSystemFeature("android.software.leanback") || getIntent().getBooleanExtra("tele", false);
+        h.postDelayed(memoire, 5000);
+        if (tele) {
             relier(false, "/?tele=1");
             return;
         }
@@ -99,6 +107,40 @@ public class MainActivity extends Activity {
         String essai = getIntent().getStringExtra("essai");
         web.loadUrl("https://" + HOTE + "/index.html" + (essai == null ? "" : "?essai=" + Uri.encode(essai)));
     }
+
+    /** Le moteur du jeu s'est arrêté, le plus souvent faute de mémoire : on le relance au lieu de laisser Android fermer l'application. */
+    private void relancer() {
+        long t = SystemClock.elapsedRealtime();
+        arrets = t - dernierArret < 60000 ? arrets + 1 : 1;
+        dernierArret = t;
+        couper();
+        if (web.getParent() != null) ((ViewGroup) web.getParent()).removeView(web);
+        web.destroy();
+        if (arrets > 3) {
+            finish();
+            return;
+        }
+        web = vue();
+        setContentView(web);
+        plein();
+        if (tele) relier(false, "/?tele=1");
+        else web.loadUrl("https://" + HOTE + "/index.html");
+    }
+
+    /** Toutes les 5 secondes : si Android manque de mémoire, le jeu garde moins de choses avant d'être arrêté. */
+    private final Runnable memoire = new Runnable() {
+        @Override
+        public void run() {
+            ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
+            ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(m);
+            boolean peu = m.lowMemory || m.availMem < m.threshold * 3 / 2;
+            if (peu) {
+                Log.i("PleinCiel", "peu de mémoire : " + (m.availMem >> 20) + " Mo libres");
+                for (WebView w : new WebView[]{web, dehors}) if (w != null) w.evaluateJavascript("window.simuLeger && window.simuLeger()", null);
+            }
+            h.postDelayed(this, peu ? 20000 : 5000);
+        }
+    };
 
     private WebView vue() {
         WebView w = new WebView(this);
@@ -113,6 +155,15 @@ public class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " PleinCiel");
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         w.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                Log.w("PleinCiel", d.didCrash() ? "le moteur du jeu a planté" : "moteur du jeu arrêté par Android, faute de mémoire");
+                h.post(() -> {
+                    if (!isDestroyed() && (v == web || v == dehors)) relancer();
+                });
+                return true;
+            }
+
             @Override
             public void onPageFinished(WebView v, String u) {
                 if (v == web && dit != null && u.contains("/m") && u.contains(ICI)) dire(dit);
@@ -397,6 +448,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         ecrans.unregisterDisplayListener(guet);
+        h.removeCallbacks(memoire);
         couper();
         // Android peut recréer l'écran : sans ceci, l'ancien jeu continuerait de tourner derrière le nouveau
         if (web.getParent() != null) ((ViewGroup) web.getParent()).removeView(web);

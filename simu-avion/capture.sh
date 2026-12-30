@@ -47,11 +47,24 @@ essai() {
   echo "::warning::$1 : application fermée par le redémarrage des services Google, essai refait"
   sleep 20; vol "$@"
 }
+# le moteur du jeu est arrêté de force pendant une balade, comme quand Android manque de mémoire :
+# l'application doit rester ouverte et proposer de reprendre
+relance() {
+  vivant; adb root; sleep 5; timeout 60 "$(type -P adb)" wait-for-device
+  local a=$(adb shell pidof $P | tr -d '\r'); adb logcat -c
+  adb shell "ps -A -o PID,NAME | grep webview | grep sandboxed | while read p n; do kill -9 \$p; done"
+  for i in $(seq 30); do sleep 2; adb logcat -d -s PleinCiel | grep -q "relance après un arrêt" && break; done
+  sleep 3; adb exec-out screencap -p > captures/relance.png; adb logcat -d -s PleinCiel | tail -15
+  [ -n "$a" ] && [ "$a" = "$(adb shell pidof $P | tr -d '\r')" ] || { echo "relance : l'application s'est fermée"; return 1; }
+  adb logcat -d -s PleinCiel | grep -q "relance après un arrêt.*balade à reprendre" || { echo "relance : pas de reprise proposée"; return 1; }
+  echo "relance : ok"
+}
 # balade : une rue, puis l'intérieur d'un terminal ; à part, pour que son résultat ne dépende pas des autres essais
 if [ "$1" = balade ]; then
   essai rue '{"q":1,"h":14,"bal_":[48.0772,7.3577,"Colmar"]}'; V=$?
   essai terminal '{"q":1,"h":14,"ap":"FMEE","bal_":[0,0,"",false,"FMEE"]}'; W=$?
-  hote; exit $((V + W))
+  relance; X=$?
+  hote; exit $((V + W + X))
 fi
 essai cdg '{"ap":"LFPG","dep":"finale","av":"a388","cie":"Air France","q":1,"vue":"poursuite"}'; A=$?
 essai reunion '{"ap":"FMEE","dep":"piste","av":"b789","cie":"Air Austral","q":0,"vue":"cockpit"}'; B=$?

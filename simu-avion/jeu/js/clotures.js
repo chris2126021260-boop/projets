@@ -1,7 +1,7 @@
 // Terrains des maisons : relief fin, murs sur la rue, portails et clôtures, d'après le cadastre et le relief au laser de l'IGN (terrains.py).
 const {hypot,abs,min,max,floor,ceil,PI}=Math,U=20000,N=193;
 const blocs=new Map();
-async function bloc(k){let b=blocs.get(k);if(!b){b=(async()=>{const r=await fetch(new URL(`../donnees/villes/${k}.ter`,import.meta.url));if(!r.ok)return null;const f=await r.arrayBuffer(),l=new DataView(f).getUint32(0,true);return{f,o:4+l,I:JSON.parse(new TextDecoder().decode(new Uint8Array(f,4,l)))}})().catch(()=>null);blocs.set(k,b);if(blocs.size>10)blocs.delete(blocs.keys().next().value)}return b}
+async function bloc(k){let b=blocs.get(k);if(!b){b=(async()=>{const r=await fetch(new URL(`../donnees/villes/${k}.ter`,import.meta.url));if(!r.ok)return null;const f=await r.arrayBuffer(),l=new DataView(f).getUint32(0,true);return{f,o:4+l,I:JSON.parse(new TextDecoder().decode(new Uint8Array(f,4,l)))}})().catch(()=>null);blocs.set(k,b);if(blocs.size>5)blocs.delete(blocs.keys().next().value)}return b}
 // F : altitudes (deux différences successives, octets bas puis hauts) ; V : vrais arbres (place, hauteur) ; L : lignes ; portails
 export function lire(buf,tout=true){const D=new DataView(buf),o={h:null,L:[],P:[],V:null};let p=0;while(p<buf.byteLength){const t=String.fromCharCode(D.getUint8(p)),l=D.getUint32(p+1,true);let q=p+5;p=q+l;
     if(t==='F'){const b=D.getFloat32(q,true),A=new Uint8Array(buf,q+4,N*N*2),h=o.h=new Float32Array(N*N),R=new Int32Array(N);for(let j=0,k=0;j<N;j++){let s=0;for(let i=0;i<N;i++,k++){const z=A[k]|A[k+N*N]<<8;R[i]+=z>>1^-(z&1);s+=R[i];h[k]=b+s/20}}}
@@ -32,9 +32,10 @@ export function clotures(C,{W,Hl,r,murs,adr,route}){const P=[],Nn=[],Cc=[],I=[],
   // portails : deux piliers, un ou deux battants qui s'ouvrent vers la cour quand on approche
   for(const{a,p:uv,g}of C.P){const p=W(uv),l=hypot(p[2]-p[0],p[3]-p[1]);if(l<.7)continue;const u=(p[2]-p[0])/l,v=(p[3]-p[1])/l,mx=(p[0]+p[2])/2,mz=(p[1]+p[3])/2;let nx=v,nz=-u;if(route(mx+nx*1.6,mz+nz*1.6)>route(mx-nx*1.6,mz-nz*1.6)){nx=-nx;nz=-nz}
     const y=[Hl(p[0],p[1]),Hl(p[2],p[3])],hp=r===2?1.35:1.85,A=adr[a];for(const i of[0,1]){const x=p[2*i]+(i?1:-1)*u*.17,z=p[2*i+1]+(i?1:-1)*v*.17,q=.17,b=[x-u*q,z-v*q,y[i]-.4,y[i]+hp],c=[x+u*q,z+v*q,y[i]-.4,y[i]+hp];pan(b,c,.34,MUR);for(const s of[1,-1]){const X=x+u*q*s,Z=z+v*q*s;quad([[X-nx*q,b[2],Z-nz*q],[X-nx*q,b[3],Z-nz*q],[X+nx*q,b[3],Z+nz*q],[X+nx*q,b[2],Z+nz*q]],[u*s,0,v*s],MUR)}dur(b,c)}
-    const nb=l<1.7?1:2,H=hp-.25,bas=max(...y)+.06;for(let i=0;i<nb;i++){const x=i?p[2]:p[0],z=i?p[3]:p[1],s=i?-1:1,w=l/nb-.03,b=G.p.length/3,sens=(nx*-v+nz*u>0?1:-1)*s;for(const[e,h]of[[0,0],[0,1],[1,1],[1,0]]){G.p.push(x+u*s*w*e,bas+H*h,z+v*s*w*e);G.u.push(w*e,H*h,w,H);G.h.push(x,z,sens)}G.i.push(b,b+1,b+2,b,b+2,b+3)}
+    const nb=l<1.7?1:2,H=hp-.25,bas=max(...y)+.06;for(let i=0;i<nb;i++){const x=i?p[2]:p[0],z=i?p[3]:p[1],s=i?-1:1,w=l/nb-.03,b=G.p.length/3,sens=(nx*-v+nz*u>0?-1:1)*s;for(const[e,h]of[[0,0],[0,1],[1,1],[1,0]]){G.p.push(x+u*s*w*e,bas+H*h,z+v*s*w*e);G.u.push(w*e,H*h,w,H);G.h.push(x,z,sens)}G.i.push(b,b+1,b+2,b,b+2,b+3)}
     por.push(mx,mz,nx,nz,l,A?A[0]:1e9,A?A[1]:1e9);if(A&&A[2]){const x=p[2]+u*.17+nx*.2,z=p[3]+v*.17+nz*.2;pl.push(x,y[1]+hp-.45,z,nx,nz,A[2])}}
-  // rangés par carrés d'environ 280 m : le jeu ne dessine que ceux qui sont près du joueur
-  const M=new Map();for(let q=0;q<I.length;q+=6){const b=I[q]*3,k=floor(P[b]/280)*64+floor(P[b+2]/280);(M.get(k)||M.set(k,[]).get(k)).push(q)}
-  const J=new Array(I.length),car=[];let w=0;for(const l of M.values()){const w0=w;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;for(const q of l)for(let e=0;e<6;e++){const b=I[q+e]*3;J[w++]=I[q+e];x0=min(x0,P[b]);x1=max(x1,P[b]);y0=min(y0,P[b+1]);y1=max(y1,P[b+1]);z0=min(z0,P[b+2]);z1=max(z1,P[b+2])}car.push(w0,w-w0,(x0+x1)/2,(y0+y1)/2,(z0+z1)/2,hypot(x1-x0,y1-y0,z1-z0)/2)}
+  const{i:J,car}=carres(P,I,280);
   return{p:P,n:Nn,c:Cc,i:J,car,G,por,pl}}
+// triangles rangés par carrés : le jeu ne dessine que ceux qui sont devant le joueur, ou près de lui
+export function carres(P,I,t,m){const M=new Map(),n=m?x=>max(-m,min(m,floor(x/t+.5))):x=>floor(x/t);for(let q=0;q<I.length;q+=3){const b=I[q]*3,k=n(P[b])*4096+n(P[b+2]);(M.get(k)||M.set(k,[]).get(k)).push(q)}
+  const J=new Array(I.length),car=[];let w=0;for(const l of M.values()){const w0=w;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;for(const q of l)for(let e=0;e<3;e++){const b=I[q+e]*3;J[w++]=I[q+e];x0=min(x0,P[b]);x1=max(x1,P[b]);y0=min(y0,P[b+1]);y1=max(y1,P[b+1]);z0=min(z0,P[b+2]);z1=max(z1,P[b+2])}car.push(w0,w-w0,(x0+x1)/2,(y0+y1)/2,(z0+z1)/2,hypot(x1-x0,y1-y0,z1-z0)/2)}return{i:J,car}}
