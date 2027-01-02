@@ -119,6 +119,7 @@ Chaque avion n'a que les alarmes de son modèle réel, avec les vrais seuils de 
 - **Airbus à commandes électriques :** en loi normale, l'avion ne peut pas décrocher et STALL ne sonne pas. En loi alternée (Réglages), elle peut sonner.
 - **Boeing :** le décrochage fait vibrer le manche, sans voix.
 - **Répétition :** une voix se dit une fois, puis se tait tant que la situation ne s'aggrave pas. PULL UP, STALL et RETARD se répètent.
+- **« Butter landing ! » :** une voix le dit quand les roues touchent la piste à moins de 0,6 m/s (environ 120 pieds par minute), sans rebond. Ce n'est pas une alarme réelle, juste un clin d'œil.
 - **Sonnerie rouge :** toucher l'alarme à l'écran la coupe pour un feu moteur ou une erreur de configuration.
 - **Écouter les alarmes :** toutes sont dans Réglages.
 

@@ -89,7 +89,7 @@ export class Vol{
     for(let i=0;i<3;i++){this.vit[i]+=ac[i]*dt;this.pos[i]+=this.vit[i]*dt} this.w[0]+=mr/(m*this.kx**2)*dt;this.w[1]+=mq/(m*this.kz**2)*dt;this.w[2]+=ml/(m*this.ky**2)*dt;for(let i=0;i<3;i++)this.w[i]=cl(this.w[i],-1.2,1.2);
     if(contact&&this.vsol<.25&&max(this.freinage,parc)>.05&&this.gaz<.2){this.vit[0]*=.9;this.vit[2]*=.9;this.w[2]*=.9}
     const [P_,Q_,R_]=this.w,h=dt/2,dqn=mul(this.q,[Q_*h,-R_*h,-P_*h,1]),nn=hypot(...dqn);this.q=dqn.map(x=>x/nn);
-    this.dist+=this.vsol*dt;const s0=this.sol;this.sol=contact;if(contact){this.solT+=dt;if(this.solT>1.2){this.air=0;this.toucher0=null}}else{this.solT=0;this.air+=dt;if(this.air>4)this.volé=true}
+    this.dist+=this.vsol*dt;const s0=this.sol;this.sol=contact;if(contact&&this.toucher0)this.toucher.pire=min(this.toucher.pire??0,s0?0:this.vit[1],this.toucher.vz);/* le plus dur des contacts, rebonds compris */if(contact){this.solT+=dt;if(this.solT>1.2){this.air=0;this.toucher0=null}}else{this.solT=0;this.air+=dt;if(this.air>4)this.volé=true}
     this.calc();this.coque=coque;this.flotte=flotte; }
   hAile(){const a=this.a;return a.haut?a.h*.45-this.b*.02:-a.h*.31+tan(a.di*rad)*(this.b*.49-a.w*.28)} zMot(){const a=this.a;return max(-a.h*.31+tan(a.di*rad)*(a.ey[0]*this.b/2-a.w*.28)-a.nd*1.1-.3,-a.gh+.42)}
   yMoteur(i){const a=this.a;if(a.arr)return i===2?0:(i?1:-1)*a.w*.8;const p=i%(a.ne/2|0),d=i<a.ne/2;/* ordre gauche→droite */const l=a.jum?[a.ey[1]+.02,a.ey[1]-.02,a.ey[0]+.02,a.ey[0]-.02]:[...a.ey].reverse();const y=l.concat([...l].reverse())[i]*this.b/2;return d?-y:y}
